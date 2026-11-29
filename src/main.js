@@ -41,9 +41,15 @@ class App {
     });
 
     this.selectedId = null;
+    this.linksVisible = true;
+    this.pulsesVisible = true;
+    this.nodeLayer = nodeLayer;
+    this.linkSvg = linkSvg;
+
     this.sync();
     this.select(this.map.rootId);
     this.bindToolbar();
+    this.bindSettings();
 
     this.lastTime = performance.now();
     requestAnimationFrame(this.loop);
@@ -105,6 +111,21 @@ class App {
     this.camera.reset();
   }
 
+  /** 连接线显示 / 隐藏（快捷键 H） */
+  toggleLinks() {
+    this.linksVisible = !this.linksVisible;
+    this.applyLinkVisibility();
+    const toggle = document.getElementById('set-links');
+    const btn = document.getElementById('btn-toggle-links');
+    if (toggle) toggle.checked = this.linksVisible;
+    if (btn) btn.classList.toggle('is-active', this.linksVisible);
+  }
+
+  applyLinkVisibility() {
+    this.linkSvg.classList.toggle('no-links', !this.linksVisible);
+    this.linkSvg.classList.toggle('no-pulses', !this.pulsesVisible);
+  }
+
   exportJSON() {
     const data = JSON.stringify(this.map.toJSON(), null, 2);
     const blob = new Blob([data], { type: 'application/json' });
@@ -126,6 +147,7 @@ class App {
     on('btn-delete', () => this.deleteSelected());
     on('btn-layout', () => this.relayout());
     on('btn-focus', () => this.focus());
+    on('btn-toggle-links', () => this.toggleLinks());
     on('btn-export', () => this.exportJSON());
 
     const overlay = document.getElementById('help-overlay');
@@ -133,6 +155,69 @@ class App {
     on('btn-help-close', () => { overlay.hidden = true; });
     overlay?.addEventListener('click', (event) => {
       if (event.target === overlay) overlay.hidden = true;
+    });
+  }
+
+  /** 外观设置：连线 / 节点大小 / 背景图 */
+  bindSettings() {
+    const panel = document.getElementById('settings-panel');
+    const on = (id, event, handler) => document.getElementById(id)?.addEventListener(event, handler);
+
+    on('btn-settings', 'click', () => {
+      panel.hidden = !panel.hidden;
+      document.getElementById('help-overlay').hidden = true;
+    });
+    on('btn-settings-close', 'click', () => { panel.hidden = true; });
+
+    // 连接线
+    on('set-links', 'change', (event) => {
+      this.linksVisible = event.target.checked;
+      this.applyLinkVisibility();
+      document.getElementById('btn-toggle-links')?.classList.toggle('is-active', this.linksVisible);
+    });
+    on('set-pulses', 'change', (event) => {
+      this.pulsesVisible = event.target.checked;
+      this.applyLinkVisibility();
+    });
+
+    // 整体节点缩放
+    on('set-size', 'input', (event) => {
+      const scale = Number(event.target.value) / 100;
+      this.nodeLayer.style.setProperty('--node-scale', scale);
+      document.getElementById('set-size-value').textContent = `${event.target.value}%`;
+    });
+
+    // 背景图预设与自定义 URL
+    const bgImage = document.getElementById('bg-image');
+    const bgOpacity = document.getElementById('set-bg-opacity');
+    const applyBackground = (value, opacity) => {
+      bgImage.style.backgroundImage = value || 'none';
+      bgImage.style.opacity = value ? String(opacity) : '0';
+    };
+
+    document.querySelectorAll('.bg-preset').forEach((button) => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('.bg-preset').forEach((b) => b.classList.remove('is-active'));
+        button.classList.add('is-active');
+        document.getElementById('set-bg-url').value = '';
+        applyBackground(button.dataset.bg, Number(bgOpacity.value) / 100);
+      });
+    });
+
+    on('set-bg-url', 'change', (event) => {
+      const raw = event.target.value.trim();
+      if (!raw) {
+        applyBackground('', 0);
+        return;
+      }
+      const value = /^(url\(|linear-gradient|radial-gradient)/i.test(raw) ? raw : `url("${raw}")`;
+      document.querySelectorAll('.bg-preset').forEach((b) => b.classList.remove('is-active'));
+      applyBackground(value, Number(bgOpacity.value) / 100);
+    });
+
+    on('set-bg-opacity', 'input', (event) => {
+      document.getElementById('set-bg-opacity-value').textContent = `${event.target.value}%`;
+      applyBackground(bgImage.style.backgroundImage, Number(event.target.value) / 100);
     });
   }
 

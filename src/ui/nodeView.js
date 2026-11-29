@@ -41,11 +41,14 @@ export class NodeView {
           <div class="node__label"></div>
           <div class="node__meta">${DEPTH_TAG[Math.min(node.depth, 3)]}</div>
         </div>
+        <div class="node__resize" title="拖拽调整该节点大小">◢</div>
       </div>
     `;
 
     const body = root.querySelector('.node__body');
     const label = root.querySelector('.node__label');
+    const resizeHandle = root.querySelector('.node__resize');
+    root.style.setProperty('--node-local', node.size ?? 1);
     label.textContent = node.text;
 
     // 镜面高光跟随鼠标：写入 CSS 变量，由 CSS 渐变消费
@@ -63,7 +66,7 @@ export class NodeView {
     });
 
     this.layer.appendChild(root);
-    this.elements.set(node.id, { root, body, label, badge: null });
+    this.elements.set(node.id, { root, body, label, resizeHandle, badge: null });
 
     // 首次渲染位置，避免从 (0,0) 闪一下
     root.style.transform = `translate3d(${node.x}px, ${node.y}px, 0)`;
@@ -90,6 +93,7 @@ export class NodeView {
       if (entry.label.textContent !== node.text && document.activeElement !== entry.label) {
         entry.label.textContent = node.text;
       }
+      entry.root.style.setProperty('--node-local', node.size ?? 1);
 
       const count = this.map.getChildren(node.id).length;
       let badge = entry.badge;
@@ -111,6 +115,13 @@ export class NodeView {
       if (!this.map.getNode(id)) this.destroy(id);
     }
     this.setSelected(this.selectedId);
+  }
+
+  /** 实时更新单个节点的缩放（拖拽手柄时每帧调用，不走 sync 以免重建 DOM） */
+  setNodeSize(id, size) {
+    const entry = this.elements.get(id);
+    if (!entry) return;
+    entry.root.style.setProperty('--node-local', size);
   }
 
   /** 设置选中态 */

@@ -41,11 +41,21 @@
   transform: translate(-50%, -50%) scale(1.1);
 }
 
-/* 节点尺寸按层级递减 */
-.node--root .node__body { width: 176px; height: 78px; }
-.node--d1   .node__body { width: 148px; height: 62px; }
-.node--d2   .node__body { width: 128px; height: 54px; }
-.node--d3   .node__body { width: 112px; height: 48px; }
+/* 节点尺寸 = 层级基准 × 全局缩放(--node-scale) × 单节点缩放(--node-local)
+   全局缩放由设置面板滑块控制，单节点缩放由右下角手柄拖拽控制 */
+.node--root .node__body { --base-w: 176px; --base-h: 78px; }
+.node--d1   .node__body { --base-w: 148px; --base-h: 62px; }
+.node--d2   .node__body { --base-w: 128px; --base-h: 54px; }
+.node--d3   .node__body { --base-w: 112px; --base-h: 48px; }
+.node__body {
+  width: calc(var(--base-w) * var(--node-scale, 1) * var(--node-local, 1));
+  height: calc(var(--base-h) * var(--node-scale, 1) * var(--node-local, 1));
+  transition:
+    transform 0.55s var(--ease-spring),
+    filter 0.4s var(--ease-smooth),
+    width 0.35s var(--ease-spring),
+    height 0.35s var(--ease-spring);
+}
 
 /* ------------------------------------------------------------
    有机液态底层：变形的模糊色块
@@ -179,7 +189,7 @@
   position: relative;
   z-index: 2;
   max-width: 100%;
-  font-size: 14px;
+  font-size: calc(14px * var(--node-scale, 1) * var(--node-local, 1));
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 1.35;
@@ -195,12 +205,12 @@
   cursor: inherit;
 }
 .node--root .node__label {
-  font-size: 17px;
+  font-size: calc(17px * var(--node-scale, 1) * var(--node-local, 1));
   font-weight: 700;
   letter-spacing: 0.02em;
 }
-.node--d2 .node__label { font-size: 12.5px; }
-.node--d3 .node__label { font-size: 11.5px; }
+.node--d2 .node__label { font-size: calc(12.5px * var(--node-scale, 1) * var(--node-local, 1)); }
+.node--d3 .node__label { font-size: calc(11.5px * var(--node-scale, 1) * var(--node-local, 1)); }
 .node__label[contenteditable="true"] {
   white-space: normal;
   overflow: visible;
@@ -242,6 +252,37 @@
   border: 1px solid rgba(255, 255, 255, 0.5);
 }
 
+/* 单节点缩放手柄：仅在选中时显示 */
+.node__resize {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  z-index: 5;
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--c-violet), var(--c-cyan));
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 3px 12px rgba(124, 92, 255, 0.6);
+  color: #fff;
+  font-size: 11px;
+  line-height: 17px;
+  text-align: center;
+  cursor: nwse-resize;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.3s ease, transform 0.4s var(--ease-spring);
+  pointer-events: none;
+}
+.node.is-selected .node__resize {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+.node.is-selected .node__resize:hover {
+  transform: scale(1.18);
+}
+
 /* ------------------------------------------------------------
    连接线
    ------------------------------------------------------------ */
@@ -275,6 +316,22 @@
   fill: #fff;
   filter: drop-shadow(0 0 6px rgba(var(--link-rgb), 1)) drop-shadow(0 0 12px rgba(var(--link-rgb), 0.7));
   opacity: 0.9;
+}
+/* 隐藏开关：保留结构，仅隐藏显示，切换有平滑淡出 */
+.link__base,
+.link__glow,
+.link__flow,
+.link__pulse {
+  transition: opacity 0.3s ease;
+}
+.link-layer.no-links .link__base,
+.link-layer.no-links .link__glow,
+.link-layer.no-links .link__flow,
+.link-layer.no-links .link__pulse {
+  opacity: 0 !important;
+}
+.link-layer.no-pulses .link__pulse {
+  opacity: 0 !important;
 }
 
 /* ------------------------------------------------------------

@@ -43,7 +43,7 @@ export class MindMap {
   /* ----------------------------------------------------------
      创建 / 删除
      ---------------------------------------------------------- */
-  createNode({ text = '新想法', parentId = null, x = 0, y = 0, accentIndex = 0, depth = 0 } = {}) {
+  createNode({ text = '新想法', parentId = null, x = 0, y = 0, accentIndex = 0, depth = 0, size = 1 } = {}) {
     const node = {
       id: nextId(),
       text,
@@ -56,6 +56,7 @@ export class MindMap {
       vx: 0, vy: 0,   // 速度
       phase: Math.random() * Math.PI * 2, // 漂浮相位，避免同步
       angle: 0,                            // 布局方向，供子节点切线排布使用
+      size,                                // 单节点缩放倍率（右下角手柄可调）
       collapsed: false,
       createdAt: performance.now(),
     };
@@ -192,6 +193,7 @@ export class MindMap {
         parentId: n.parentId,
         accentIndex: n.accentIndex,
         depth: n.depth,
+        size: n.size,
         x: Math.round(n.x),
         y: Math.round(n.y),
       })),
@@ -209,6 +211,7 @@ export class MindMap {
         parentId: raw.parentId,
         accentIndex: raw.accentIndex ?? 0,
         depth: raw.depth ?? 0,
+        size: raw.size ?? 1,
         x: raw.x ?? 0,
         y: raw.y ?? 0,
         tx: raw.x ?? 0,

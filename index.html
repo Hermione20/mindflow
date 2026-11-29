@@ -15,6 +15,7 @@
         <div class="orb orb--2"></div>
         <div class="orb orb--3"></div>
         <div class="orb orb--4"></div>
+        <div id="bg-image" class="ambient__image"></div>
         <div class="ambient__grid"></div>
         <div class="ambient__grain"></div>
       </div>
@@ -49,6 +50,9 @@
         </div>
         <div class="topbar__right">
           <span class="status-pill"><i class="status-pill__dot"></i> 实时物理引擎</span>
+          <button id="btn-settings" class="icon-btn" title="外观设置" aria-label="外观设置">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="#0b0a1a"/><circle cx="15" cy="12" r="2" fill="#0b0a1a"/><circle cx="8" cy="17" r="2" fill="#0b0a1a"/></svg>
+          </button>
           <button id="btn-help" class="icon-btn" title="操作说明" aria-label="操作说明">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.4 2.4 0 1 1 3.3 2.2c-.7.3-.9.8-.9 1.5v.3M12 17h.01" stroke-linecap="round"/></svg>
           </button>
@@ -74,6 +78,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
           <span>回到中心</span>
         </button>
+        <button id="btn-toggle-links" class="tool-btn is-active" title="显示 / 隐藏连接线 (H)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 12h6M14 12h6"/><circle cx="12" cy="12" r="2.4"/></svg>
+          <span>连线</span>
+        </button>
         <span class="toolbar__divider"></span>
         <button id="btn-export" class="tool-btn" title="导出脑图为 JSON (Ctrl+S)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>
@@ -84,9 +92,60 @@
       <!-- 操作提示 -->
       <div class="hints glass-panel">
         <span><kbd>拖拽节点</kbd> 弹性移动</span>
-        <span><kbd>双击节点</kbd> 新增分支</span>
+        <span><kbd>双击空白处</kbd> 新增分支</span>
+        <span><kbd>双击文字</kbd> 编辑内容</span>
         <span><kbd>滚轮</kbd> 缩放</span>
         <span><kbd>拖动画布</kbd> 平移</span>
+      </div>
+
+      <!-- 外观设置面板 -->
+      <div id="settings-panel" class="settings-panel glass-panel" hidden>
+        <div class="settings-panel__head">
+          <h2>外观设置</h2>
+          <button id="btn-settings-close" class="help-card__close" aria-label="关闭">×</button>
+        </div>
+
+        <section class="settings-section">
+          <div class="settings-section__title">连接线</div>
+          <label class="settings-row">
+            <span>显示连接线</span>
+            <input id="set-links" type="checkbox" checked class="switch" />
+          </label>
+          <label class="settings-row">
+            <span>流动光点</span>
+            <input id="set-pulses" type="checkbox" checked class="switch" />
+          </label>
+        </section>
+
+        <section class="settings-section">
+          <div class="settings-section__title">节点大小</div>
+          <label class="settings-row settings-row--stack">
+            <span class="settings-row__label">整体缩放 <b id="set-size-value">100%</b></span>
+            <input id="set-size" type="range" min="60" max="180" value="100" step="5" />
+          </label>
+          <p class="settings-tip">也可拖动选中节点右下角的 ◢ 手柄单独调整该节点。</p>
+        </section>
+
+        <section class="settings-section">
+          <div class="settings-section__title">背景图</div>
+          <div class="bg-presets">
+            <button class="bg-preset is-active" data-bg="">默认星云</button>
+            <button class="bg-preset" data-bg="url('https://images.unsplash.com/photo-1557682250-33bd709cbe85?w=1920&q=80')">极光渐变</button>
+            <button class="bg-preset" data-bg="url('https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=1920&q=80')">深空海洋</button>
+            <button class="bg-preset" data-bg="url('https://images.unsplash.com/photo-1534796636912-3b95b3ab5986?w=1920&q=80')">紫色星尘</button>
+          </div>
+          <label class="settings-row settings-row--stack">
+            <span class="settings-row__label">自定义图片链接</span>
+            <input id="set-bg-url" type="url" class="text-input" placeholder="粘贴图片 URL（.jpg / .png / .webp）" />
+          </label>
+          <label class="settings-row settings-row--stack">
+            <span class="settings-row__label">背景不透明度 <b id="set-bg-opacity-value">55%</b></span>
+            <input id="set-bg-opacity" type="range" min="0" max="100" value="55" step="5" />
+          </label>
+          <p class="settings-tip">
+            图片直链或 CSS <code>url(...)</code> 均可；灵感参考：<a href="https://www.stylekit.top/styles/liquid-glass/showcase#essentials" target="_blank" rel="noopener">Liquid Glass 样式库 ↗</a>
+          </p>
+        </section>
       </div>
 
       <!-- 帮助弹窗 -->
@@ -97,11 +156,12 @@
           <ul>
             <li><b>单击节点</b>：选中并泛起涟漪</li>
             <li><b>双击节点</b>：新增一个子节点</li>
-            <li><b>双击文字</b>：直接编辑节点内容</li>
+            <li><b>双击文字</b>：直接编辑节点内容（或选中后按 <b>F2</b>）</li>
+            <li><b>双击节点空白处</b>：新增一个子节点</li>
             <li><b>拖拽节点</b>：弹簧物理跟随，松手回弹稳定</li>
-            <li><b>拖拽空白处</b>：平移画布</li>
-            <li><b>滚轮</b>：以鼠标为中心缩放</li>
-            <li><b>Enter / Delete / L / F</b>：新增 / 删除 / 整理 / 归位</li>
+            <li><b>拖拽右下角 ◢</b>：单独调整该节点大小</li>
+            <li><b>拖拽空白处</b>：平移画布；<b>滚轮</b>：以鼠标为中心缩放</li>
+            <li><b>Enter / Delete / L / F / H</b>：新增 / 删除 / 整理 / 归位 / 显示隐藏连线</li>
           </ul>
           <p class="help-card__note">灵感提示：从一个核心概念出发，连续双击快速发散，让想法像液体一样流动。</p>
         </div>
