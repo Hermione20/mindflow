@@ -15,7 +15,8 @@
         <div class="orb orb--2"></div>
         <div class="orb orb--3"></div>
         <div class="orb orb--4"></div>
-        <div id="bg-image" class="ambient__image"></div>
+        <div id="bg-layer-a" class="ambient__image"></div>
+        <div id="bg-layer-b" class="ambient__image"></div>
         <div class="ambient__grid"></div>
         <div class="ambient__grain"></div>
       </div>
@@ -130,10 +131,12 @@
           <div class="settings-section__title">背景图</div>
           <div class="bg-presets">
             <button class="bg-preset is-active" data-bg="">默认星云</button>
-            <button class="bg-preset" data-bg="url('https://images.unsplash.com/photo-1557682250-33bd709cbe85?w=1920&q=80')">极光渐变</button>
-            <button class="bg-preset" data-bg="url('https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=1920&q=80')">深空海洋</button>
-            <button class="bg-preset" data-bg="url('https://images.unsplash.com/photo-1534796636912-3b95b3ab5986?w=1920&q=80')">紫色星尘</button>
+            <button class="bg-preset" data-bg="/bg/glacier.webp">冰河湖</button>
+            <button class="bg-preset" data-bg="/bg/coast.webp">黑沙滩</button>
+            <button class="bg-preset" data-bg="/bg/mountain.webp">山峦</button>
+            <button class="bg-preset" data-bg="/bg/waterfall.webp">瀑布</button>
           </div>
+          <div id="bg-status" class="bg-status" hidden><i></i> 正在加载背景…</div>
           <label class="settings-row settings-row--stack">
             <span class="settings-row__label">自定义图片链接</span>
             <input id="set-bg-url" type="url" class="text-input" placeholder="粘贴图片 URL（.jpg / .png / .webp）" />
@@ -143,7 +146,8 @@
             <input id="set-bg-opacity" type="range" min="0" max="100" value="55" step="5" />
           </label>
           <p class="settings-tip">
-            图片直链或 CSS <code>url(...)</code> 均可；灵感参考：<a href="https://www.stylekit.top/styles/liquid-glass/showcase#essentials" target="_blank" rel="noopener">Liquid Glass 样式库 ↗</a>
+            内置图片为本地优化 WebP，加载迅速；也支持粘贴任意图片直链或 CSS <code>url(...)</code>。<br />
+            文字颜色会依据背景亮度自动切换以保证对比度。灵感参考：<a href="https://www.stylekit.top/styles/liquid-glass/showcase#essentials" target="_blank" rel="noopener">Liquid Glass 样式库 ↗</a>
           </p>
         </section>
       </div>

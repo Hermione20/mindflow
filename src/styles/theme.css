@@ -613,6 +613,29 @@ input[type="range"]::-moz-range-thumb {
   color: var(--text-dim);
 }
 
+.bg-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 12px;
+  font-size: 11px;
+  color: var(--c-cyan);
+}
+.bg-status[hidden] {
+  display: none;
+}
+.bg-status i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(34, 211, 238, 0.25);
+  border-top-color: var(--c-cyan);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
 .bg-presets {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -701,6 +724,73 @@ input[type="range"]::-moz-range-thumb {
   font-size: 12px;
   line-height: 1.7;
   color: rgba(255, 255, 255, 0.45);
+}
+
+/* ------------------------------------------------------------
+   亮背景模式：由 ContrastGuard 采样后自动加到 body
+   让工具栏 / 设置面板的文字也保持足够对比度
+   ------------------------------------------------------------ */
+body.on-light-bg .glass-panel {
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.5));
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 18px 60px rgba(8, 24, 50, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+body.on-light-bg .brand__text strong,
+body.on-light-bg .settings-panel h2,
+body.on-light-bg .settings-section__title,
+body.on-light-bg .settings-row,
+body.on-light-bg .settings-row__label b,
+body.on-light-bg .status-pill,
+body.on-light-bg .tool-btn,
+body.on-light-bg .hints,
+body.on-light-bg .help-card h2,
+body.on-light-bg .help-card ul,
+body.on-light-bg .help-card li b,
+body.on-light-bg .help-card__note,
+body.on-light-bg .help-card__close,
+body.on-light-bg .settings-tip {
+  color: #14232d;
+}
+body.on-light-bg .settings-section__title {
+  color: #1c6b76;
+}
+body.on-light-bg .settings-tip a {
+  color: #1c6b76;
+}
+body.on-light-bg .toolbar__divider,
+body.on-light-bg .settings-section {
+  border-color: rgba(20, 35, 45, 0.14);
+}
+body.on-light-bg .icon-btn,
+body.on-light-bg .bg-preset,
+body.on-light-bg .status-pill {
+  background: rgba(20, 35, 45, 0.08);
+  border-color: rgba(20, 35, 45, 0.18);
+}
+body.on-light-bg .icon-btn:hover,
+body.on-light-bg .bg-preset:hover {
+  background: rgba(20, 35, 45, 0.16);
+}
+body.on-light-bg .bg-preset.is-active {
+  background: linear-gradient(135deg, rgba(28, 107, 118, 0.28), rgba(28, 107, 118, 0.14));
+  border-color: rgba(28, 107, 118, 0.55);
+  color: #14232d;
+}
+body.on-light-bg .text-input {
+  background: rgba(255, 255, 255, 0.65);
+  border-color: rgba(20, 35, 45, 0.2);
+  color: #14232d;
+}
+body.on-light-bg .text-input::placeholder {
+  color: rgba(20, 35, 45, 0.45);
+}
+body.on-light-bg kbd {
+  background: rgba(20, 35, 45, 0.08);
+  border-color: rgba(20, 35, 45, 0.16);
+  color: #14232d;
+}
+body.on-light-bg .switch {
+  background: rgba(20, 35, 45, 0.18);
 }
 
 /* ------------------------------------------------------------

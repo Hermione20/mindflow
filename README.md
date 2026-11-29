@@ -39,9 +39,26 @@ npm run build
 
 - **连接线**：一键显示/隐藏全部连线，也可单独关闭流动光点
 - **节点大小**：滑块统一缩放所有节点（60%–180%）
-- **背景图**：内置 4 款预设，也可粘贴任意图片直链或 CSS `url(...)`，并可调节不透明度
+- **背景图**：内置 4 款本地优化 WebP 预设（CC0，来自 StyleKit 示例场景），也可粘贴任意图片直链或 CSS `url(...)`，并可调节不透明度
+  - 图片先预加载解码完成再切换，双层交叉淡入；失败或超时自动保留当前背景
+  - 首次打开设置时静默预载内置图片，切换几乎瞬时
 
 > 背景灵感参考：[Liquid Glass 样式库](https://www.stylekit.top/styles/liquid-glass/showcase#essentials)
+
+### 节点材质与对比度自适应
+
+节点样式借鉴 [AnxForever/stylekit](https://github.com/AnxForever/stylekit/tree/dev/public/styles/liquid-glass) 的材质原则：
+
+- 约 1px 的**锥形渐变细高光边**（`conic-gradient` + mask），模拟玻璃厚度与边缘折光
+- 中心仅轻模糊（13px），保留背景纹理可辨识性；折射感集中在边缘
+- 按压 110ms 轻压、释放 420ms 归位；不支持 `backdrop-filter` 时退回实色
+
+对比度由 `src/ui/contrast.js` 自动处理：
+
+1. 背景图加载后降采样为 160px 小画布并缓存像素
+2. 按 `background-size: cover` 映射，采样每个节点中心与四角的背景亮度
+3. 用 WCAG 相对亮度公式，在「浅色着色+深色文字」与「深色着色+浅色文字」间选择达到 **4.5:1** 所需着色浓度最小的一套
+4. 节点文字、元信息、工具栏与面板在亮背景上同步切换配色；跨域图片无法读像素时启用保守方案
 
 ---
 

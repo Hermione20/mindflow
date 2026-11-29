@@ -41,6 +41,7 @@ export class NodeView {
           <div class="node__label"></div>
           <div class="node__meta">${DEPTH_TAG[Math.min(node.depth, 3)]}</div>
         </div>
+        <div class="node__rim"></div>
         <div class="node__resize" title="拖拽调整该节点大小">◢</div>
       </div>
     `;
@@ -115,6 +116,18 @@ export class NodeView {
       if (!this.map.getNode(id)) this.destroy(id);
     }
     this.setSelected(this.selectedId);
+  }
+
+  /** 依据背景亮度写入自适应着色与文字颜色（由 ContrastGuard 调用） */
+  setContrast(id, { textColor, textShadow, tintRgb, tintAlpha, metaColor }) {
+    const entry = this.elements.get(id);
+    if (!entry) return;
+    const root = entry.root;
+    root.style.setProperty('--node-text-color', textColor);
+    root.style.setProperty('--node-text-shadow', textShadow);
+    root.style.setProperty('--node-tint-rgb', tintRgb);
+    root.style.setProperty('--node-tint-alpha', tintAlpha);
+    root.style.setProperty('--node-meta-color', metaColor);
   }
 
   /** 实时更新单个节点的缩放（拖拽手柄时每帧调用，不走 sync 以免重建 DOM） */

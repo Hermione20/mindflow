@@ -51,10 +51,14 @@
   width: calc(var(--base-w) * var(--node-scale, 1) * var(--node-local, 1));
   height: calc(var(--base-h) * var(--node-scale, 1) * var(--node-local, 1));
   transition:
-    transform 0.55s var(--ease-spring),
+    transform 0.42s var(--ease-spring),   /* 释放后约 420ms 归位 */
     filter 0.4s var(--ease-smooth),
     width 0.35s var(--ease-spring),
     height 0.35s var(--ease-spring);
+}
+.node__body:active {
+  transform: translate(-50%, -50%) scale(0.98);
+  transition-duration: 0.11s; /* 按下约 110ms 轻压 */
 }
 
 /* ------------------------------------------------------------
@@ -108,12 +112,22 @@
   inset: 0;
   border-radius: 18px;
   overflow: hidden;
+  /* 着色由对比度算法动态注入：亮背景自动加深着色或改用深色文字 */
   background:
-    radial-gradient(130% 120% at 10% 0%, rgba(255, 255, 255, 0.28), transparent 46%),
-    linear-gradient(145deg, rgba(255, 255, 255, 0.19), rgba(255, 255, 255, 0.055));
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+    radial-gradient(
+      130% 120% at 10% 0%,
+      rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.12) + 0.09)),
+      transparent 46%
+    ),
+    linear-gradient(
+      145deg,
+      rgba(var(--node-tint-rgb, 255, 255, 255), var(--node-tint-alpha, 0.12)),
+      rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.12) * 0.45))
+    );
+  /* 轻模糊：保留背景纹理可辨识性，折射集中在边缘（参考 Liquid Glass 材质原则） */
+  backdrop-filter: blur(13px) saturate(135%);
+  -webkit-backdrop-filter: blur(13px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   box-shadow:
     inset 0 1px 1px rgba(255, 255, 255, 0.42),
     inset 0 -10px 26px rgba(4, 4, 20, 0.28),
@@ -130,8 +144,12 @@
 .node--root .node__surface {
   border-radius: 24px;
   background:
-    radial-gradient(130% 120% at 12% 0%, rgba(255, 255, 255, 0.3), transparent 48%),
-    linear-gradient(145deg, rgba(var(--node-rgb), 0.28), rgba(255, 255, 255, 0.05));
+    radial-gradient(
+      130% 120% at 12% 0%,
+      rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.12) + 0.12)),
+      transparent 48%
+    ),
+    linear-gradient(145deg, rgba(var(--node-rgb), 0.24), rgba(var(--node-tint-rgb, 255, 255, 255), var(--node-tint-alpha, 0.12)));
   border-color: rgba(255, 255, 255, 0.4);
   box-shadow:
     inset 0 1px 1px rgba(255, 255, 255, 0.55),
@@ -147,6 +165,46 @@
     inset 0 -10px 26px rgba(4, 4, 20, 0.24),
     0 20px 44px rgba(0, 0, 0, 0.48),
     0 0 52px rgba(var(--node-rgb), 0.5);
+}
+
+/* 约 1px 的锥形渐变细高光边：模拟玻璃厚度与边缘折光
+   参考 AnxForever/stylekit 的 liquid-glass rim 实现 */
+@property --liquid-light-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: -45deg;
+}
+.node__rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 3;
+  background: conic-gradient(
+    from var(--liquid-light-angle, -45deg),
+    rgba(255, 255, 255, 0.95),
+    rgba(255, 255, 255, 0.08) 20%,
+    rgba(255, 255, 255, 0.12) 44%,
+    rgba(255, 255, 255, 0.6) 56%,
+    rgba(255, 255, 255, 0.05) 74%,
+    rgba(255, 255, 255, 0.95)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  transition: --liquid-light-angle 0.6s var(--ease-smooth);
+}
+.node:hover .node__rim,
+.node.is-selected .node__rim {
+  --liquid-light-angle: 40deg;
+}
+/* 不支持 backdrop-filter 时退回实色，保证可读性 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .node__surface {
+    background: rgba(12, 26, 36, 0.85) !important;
+  }
 }
 
 /* 跟随鼠标的镜面高光 */
@@ -194,8 +252,9 @@
   letter-spacing: 0.01em;
   line-height: 1.35;
   text-align: center;
-  color: #faf9ff;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+  /* 由对比度算法按背景亮度注入，保证 WCAG 4.5:1 */
+  color: var(--node-text-color, #faf9ff);
+  text-shadow: var(--node-text-shadow, 0 1px 8px rgba(0, 0, 0, 0.55));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -214,7 +273,7 @@
 .node__label[contenteditable="true"] {
   white-space: normal;
   overflow: visible;
-  background: rgba(0, 0, 0, 0.22);
+  background: rgba(var(--node-tint-rgb, 10, 24, 34), 0.35);
   box-shadow: 0 0 0 1px rgba(var(--node-rgb), 0.6);
   cursor: text;
   user-select: text;
@@ -227,7 +286,7 @@
   font-size: 9px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgba(var(--node-rgb), 0.95);
+  color: var(--node-meta-color, rgba(255, 255, 255, 0.85));
   opacity: 0.85;
 }
 .node--root .node__meta { font-size: 9.5px; }

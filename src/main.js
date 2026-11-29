@@ -17,6 +17,8 @@ import { NodeView } from './ui/nodeView.js';
 import { LinkLayer } from './ui/linkLayer.js';
 import { Effects } from './ui/effects.js';
 import { Interactions } from './ui/interactions.js';
+import { BackgroundController } from './ui/background.js';
+import { ContrastGuard } from './ui/contrast.js';
 
 class App {
   constructor() {
@@ -31,6 +33,22 @@ class App {
     this.nodeView = new NodeView(this.map, nodeLayer);
     this.effects = new Effects(nodeLayer);
     this.linkLayer = new LinkLayer(this.map, linkSvg);
+
+    // 背景控制器 + 对比度守卫：背景就绪后立刻让节点文字适配新背景
+    this.contrast = new ContrastGuard({
+      map: this.map,
+      camera: this.camera,
+      nodeView: this.nodeView,
+    });
+    this.background = new BackgroundController({
+      layerA: document.getElementById('bg-layer-a'),
+      layerB: document.getElementById('bg-layer-b'),
+      statusEl: document.getElementById('bg-status'),
+      onReady: (img, source) => {
+        this.contrast.setBackgroundImage(img, source);
+        this.contrast.update(innerWidth, innerHeight);
+      },
+    });
 
     this.interactions = new Interactions({
       map: this.map,
@@ -52,6 +70,7 @@ class App {
     this.bindSettings();
 
     this.lastTime = performance.now();
+    this.lastContrastCheck = 0;
     requestAnimationFrame(this.loop);
   }
 
@@ -187,12 +206,10 @@ class App {
       document.getElementById('set-size-value').textContent = `${event.target.value}%`;
     });
 
-    // 背景图预设与自定义 URL
-    const bgImage = document.getElementById('bg-image');
+    // 背景图预设与自定义 URL（预加载完成后才切换，失败自动保留原背景）
     const bgOpacity = document.getElementById('set-bg-opacity');
-    const applyBackground = (value, opacity) => {
-      bgImage.style.backgroundImage = value || 'none';
-      bgImage.style.opacity = value ? String(opacity) : '0';
+    const applyBackground = (value) => {
+      this.background.apply(value, Number(bgOpacity.value) / 100);
     };
 
     document.querySelectorAll('.bg-preset').forEach((button) => {
@@ -200,24 +217,32 @@ class App {
         document.querySelectorAll('.bg-preset').forEach((b) => b.classList.remove('is-active'));
         button.classList.add('is-active');
         document.getElementById('set-bg-url').value = '';
-        applyBackground(button.dataset.bg, Number(bgOpacity.value) / 100);
+        applyBackground(button.dataset.bg);
       });
     });
 
     on('set-bg-url', 'change', (event) => {
       const raw = event.target.value.trim();
-      if (!raw) {
-        applyBackground('', 0);
-        return;
-      }
-      const value = /^(url\(|linear-gradient|radial-gradient)/i.test(raw) ? raw : `url("${raw}")`;
       document.querySelectorAll('.bg-preset').forEach((b) => b.classList.remove('is-active'));
-      applyBackground(value, Number(bgOpacity.value) / 100);
+      applyBackground(raw);
     });
 
     on('set-bg-opacity', 'input', (event) => {
       document.getElementById('set-bg-opacity-value').textContent = `${event.target.value}%`;
-      applyBackground(bgImage.style.backgroundImage, Number(event.target.value) / 100);
+      this.background.setOpacity(Number(event.target.value) / 100);
+      this.contrast.update(innerWidth, innerHeight);
+    });
+
+    // 首次打开设置时静默预载本地图片，切换几乎瞬时
+    let preloaded = false;
+    on('btn-settings', 'click', () => {
+      if (preloaded) return;
+      preloaded = true;
+      this.background.preload(
+        [...document.querySelectorAll('.bg-preset')]
+          .map((b) => b.dataset.bg)
+          .filter(Boolean)
+      );
     });
   }
 
@@ -236,6 +261,12 @@ class App {
     this.nodeView.render(this.camera, now, width, height);
     this.linkLayer.render(this.camera, now, width, height);
     this.interactions.renderGlow();
+
+    // 对比度采样约 8fps 即可：拖拽 / 缩放 / 换背景时都会随之更新
+    if (now - this.lastContrastCheck > 120) {
+      this.lastContrastCheck = now;
+      this.contrast.update(width, height);
+    }
 
     requestAnimationFrame(this.loop);
   };
