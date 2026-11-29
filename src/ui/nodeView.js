@@ -37,6 +37,7 @@ export class NodeView {
         <div class="node__blob"></div>
         <div class="node__halo"></div>
         <div class="node__surface">
+          <div class="node__refraction"></div>
           <div class="node__specular"></div>
           <div class="node__label"></div>
           <div class="node__meta">${DEPTH_TAG[Math.min(node.depth, 3)]}</div>
@@ -119,7 +120,7 @@ export class NodeView {
   }
 
   /** 依据背景亮度写入自适应着色与文字颜色（由 ContrastGuard 调用） */
-  setContrast(id, { textColor, textShadow, tintRgb, tintAlpha, metaColor }) {
+  setContrast(id, { textColor, textShadow, tintRgb, tintAlpha, metaColor, contrastRatio, strategy }) {
     const entry = this.elements.get(id);
     if (!entry) return;
     const root = entry.root;
@@ -128,6 +129,15 @@ export class NodeView {
     root.style.setProperty('--node-tint-rgb', tintRgb);
     root.style.setProperty('--node-tint-alpha', tintAlpha);
     root.style.setProperty('--node-meta-color', metaColor);
+    root.dataset.ratio = contrastRatio?.toFixed(2) ?? '';
+    root.dataset.strategy = strategy ?? '';
+  }
+
+  /** 单击聚焦态：透明度变化持续保留，直到再次单击 */
+  setFocused(id, focused) {
+    const entry = this.elements.get(id);
+    if (!entry) return;
+    entry.root.classList.toggle('is-focused', focused);
   }
 
   /** 实时更新单个节点的缩放（拖拽手柄时每帧调用，不走 sync 以免重建 DOM） */

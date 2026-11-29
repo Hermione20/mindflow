@@ -8,6 +8,14 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
+    <!-- 液态玻璃边缘折射滤镜：分形噪声驱动位移，仅在节点边缘遮罩区域生效 -->
+    <svg class="glass-filters" width="0" height="0" aria-hidden="true" focusable="false">
+      <filter id="liquid-refract" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.016 0.024" numOctaves="2" seed="7" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </svg>
+
     <div id="app">
       <!-- 环境背景：漂浮色球 + 噪点 + 网格 -->
       <div class="ambient" aria-hidden="true">
@@ -92,6 +100,7 @@
 
       <!-- 操作提示 -->
       <div class="hints glass-panel">
+        <span><kbd>单击节点</kbd> 聚焦/复原</span>
         <span><kbd>拖拽节点</kbd> 弹性移动</span>
         <span><kbd>双击空白处</kbd> 新增分支</span>
         <span><kbd>双击文字</kbd> 编辑内容</span>
@@ -158,7 +167,7 @@
           <button id="btn-help-close" class="help-card__close" aria-label="关闭">×</button>
           <h2>操作指南</h2>
           <ul>
-            <li><b>单击节点</b>：选中并泛起涟漪</li>
+            <li><b>单击节点</b>：切换聚焦态，着色更浓且持续保留；再次单击恢复</li>
             <li><b>双击节点</b>：新增一个子节点</li>
             <li><b>双击文字</b>：直接编辑节点内容（或选中后按 <b>F2</b>）</li>
             <li><b>双击节点空白处</b>：新增一个子节点</li>

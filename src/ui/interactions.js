@@ -22,6 +22,8 @@ export class Interactions {
     this.panDrag = null;
     this.lastPointer = { x: 0, y: 0 };
     this.editingId = null;
+    this.clickTimer = null;        // 区分单击与双击
+    this.suppressClickUntil = 0;   // 拖拽后抑制 click
 
     this.bindStage();
   }
@@ -107,14 +109,32 @@ export class Interactions {
       if (drag.captured && body.hasPointerCapture(event.pointerId)) {
         body.releasePointerCapture(event.pointerId);
       }
+      if (drag.moved) this.suppressClickUntil = performance.now() + 350;
       this.nodeDrag = null;
     };
     body.addEventListener('pointerup', endDrag);
     body.addEventListener('pointercancel', endDrag);
 
+    /* ---------------- 单击：切换持久的聚焦透明度 ----------------
+       延迟 240ms 执行，若期间触发 dblclick 则取消，避免与新增/编辑冲突 */
+    element.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (event.detail !== 1) return;
+      if (performance.now() < this.suppressClickUntil) return;
+      if (this.editingId === node.id) return;
+
+      clearTimeout(this.clickTimer);
+      this.clickTimer = setTimeout(() => {
+        this.app.toggleFocus(node.id);
+        this.clickTimer = null;
+      }, 240);
+    });
+
     /* ---------------- 双击：按坐标判定点在文字还是空白处 ---------------- */
     element.addEventListener('dblclick', (event) => {
       event.stopPropagation();
+      clearTimeout(this.clickTimer);
+      this.clickTimer = null;
       const rect = label.getBoundingClientRect();
       const overLabel =
         event.clientX >= rect.left - 2 &&

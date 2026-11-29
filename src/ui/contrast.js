@@ -1,46 +1,93 @@
 /**
- * contrast.js — 背景亮度感知 + WCAG 对比度自适应
+ * contrast.js — 色彩理论驱动的对比度自适应
  *
- * 思路（对应“节点透明度较高时字体必须与背景有对比度”）：
- *   1. 背景图加载后，降采样到一张小画布并缓存像素（避免每帧读大图）。
- *   2. 按 background-size: cover 的映射关系，把节点屏幕坐标换算成图片像素坐标。
- *   3. 取节点覆盖区域多个采样点，用 WCAG 公式算相对亮度并加权平均。
- *   4. 以「保持玻璃尽可能透明」为目标，在两套方案中寻找满足 4.5:1 对比度所需的最小着色浓度：
- *        A. 浅色着色 + 深色文字
- *        B. 深色着色 + 浅色文字
- *      取所需 alpha 更小的一套，写入节点 CSS 变量。
- *   5. 跨域图片无法读取像素时（canvas 被污染），退回保守方案 B + 较高 alpha。
+ * 流程：
+ *   1. 背景图降采样为 160px 小画布并缓存像素（按 cover 映射屏幕坐标）。
+ *   2. 采样节点中心 + 四角，得到背景平均 RGB 与 WCAG 相对亮度。
+ *   3. 先按「保持玻璃尽可能通透」选出着色方案（浅色着色/深色着色）与最小 alpha。
+ *   4. 以背景主色相为锚点，用互补色 / 分裂互补 / 邻近色 / 分支强调色生成候选文字色，
+ *      在 HSL 明度维度上搜索，结合 WCAG 对比度与色相和谐度打分，选出最佳颜色。
+ *      因此文字不再只有黑白，而是与背景形成有设计感的色彩对比。
+ *   5. 单击聚焦的节点会额外提升着色浓度，状态持续到再次单击。
  */
 
-const DARK_TEXT = { rgb: [20, 35, 45], lum: 0.0175, label: '#14232d', shadow: '0 1px 2px rgba(255,255,255,.55)' };
-const LIGHT_TEXT = { rgb: [250, 249, 255], lum: 0.947, label: '#faf9ff', shadow: '0 1px 8px rgba(0,0,0,.65)' };
-const LIGHT_TINT = { rgb: '255, 255, 255', lum: 1 };
-const DARK_TINT = { rgb: '10, 24, 34', lum: 0.012 };
+import { PALETTE } from '../config.js';
+
+const LIGHT_TINT = { rgb: [255, 255, 255], lum: 1 };
+const DARK_TINT = { rgb: [10, 24, 34], lum: 0.012 };
 
 const MIN_ALPHA = 0.08;
 const MAX_ALPHA = 0.9;
 const TARGET_RATIO = 4.5; // WCAG AA 正文标准
 
-/** sRGB 通道 → 线性光 */
+/* ----------------------------------------------------------
+   颜色数学
+   ---------------------------------------------------------- */
 function channelToLinear(value) {
   const c = value / 255;
   return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
 
-/** 单像素相对亮度 */
-function pixelLuminance(r, g, b) {
+function relativeLuminance(r, g, b) {
   return 0.2126 * channelToLinear(r) + 0.7152 * channelToLinear(g) + 0.0722 * channelToLinear(b);
 }
 
-/** WCAG 对比度 */
 function contrastRatio(l1, l2) {
   const lighter = Math.max(l1, l2);
   const darker = Math.min(l1, l2);
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** 从 CSS 渐变字符串中提取颜色并估算平均亮度（无像素可读时的降级方案） */
-function estimateGradientLuminance(source) {
+function rgbToHsl(r, g, b) {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const delta = max - min;
+  let h = 0;
+  if (delta) {
+    if (max === rn) h = ((gn - bn) / delta) % 6;
+    else if (max === gn) h = (bn - rn) / delta + 2;
+    else h = (rn - gn) / delta + 4;
+  }
+  h = (h * 60 + 360) % 360;
+  const l = (max + min) / 2;
+  const s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+  return { h, s, l };
+}
+
+function hslToRgb(h, s, l) {
+  const hue = ((h % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (hue < 60) [r, g, b] = [c, x, 0];
+  else if (hue < 120) [r, g, b] = [x, c, 0];
+  else if (hue < 180) [r, g, b] = [0, c, x];
+  else if (hue < 240) [r, g, b] = [0, x, c];
+  else if (hue < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  return [
+    Math.round((r + m) * 255),
+    Math.round((g + m) * 255),
+    Math.round((b + m) * 255),
+  ];
+}
+
+function hexToRgb(hex) {
+  const value = hex.replace('#', '');
+  return [
+    parseInt(value.slice(0, 2), 16),
+    parseInt(value.slice(2, 4), 16),
+    parseInt(value.slice(4, 6), 16),
+  ];
+}
+
+function estimateGradientRGB(source) {
   const colors = [];
   const hexPattern = /#([0-9a-f]{6}|[0-9a-f]{3})\b/gi;
   const rgbPattern = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/gi;
@@ -48,48 +95,112 @@ function estimateGradientLuminance(source) {
   while ((match = hexPattern.exec(source)) && colors.length < 8) {
     let hex = match[1];
     if (hex.length === 3) hex = hex.split('').map((c) => c + c).join('');
-    colors.push(pixelLuminance(
-      parseInt(hex.slice(0, 2), 16),
-      parseInt(hex.slice(2, 4), 16),
-      parseInt(hex.slice(4, 6), 16)
-    ));
+    colors.push(hexToRgb(hex));
   }
   while ((match = rgbPattern.exec(source)) && colors.length < 8) {
-    colors.push(pixelLuminance(Number(match[1]), Number(match[2]), Number(match[3])));
+    colors.push([Number(match[1]), Number(match[2]), Number(match[3])]);
   }
-  if (!colors.length) return 0.12;
-  return colors.reduce((sum, value) => sum + value, 0) / colors.length;
+  if (!colors.length) return null;
+  return [0, 1, 2].map((i) => Math.round(colors.reduce((s, c) => s + c[i], 0) / colors.length));
 }
 
-/** 寻找达到目标对比度的最小着色 alpha */
-function minimumAlpha(backdropLum, tintLum, textLum) {
+/** 达到目标对比度所需的最小着色 alpha */
+function minimumAlpha(backdropLum, tintLum, targetLum) {
   for (let a = MIN_ALPHA; a <= MAX_ALPHA + 0.001; a += 0.04) {
     const effective = backdropLum * (1 - a) + tintLum * a;
-    if (contrastRatio(effective, textLum) >= TARGET_RATIO) return a;
+    if (contrastRatio(effective, targetLum) >= TARGET_RATIO) return a;
   }
   return MAX_ALPHA;
 }
 
+/**
+ * 基于色彩理论挑选文字颜色
+ * @param {number[]} backdropRgb 节点背后的实际背景色（已混合着色）
+ * @param {number} hue 背景主色相
+ * @param {boolean} preferDark 倾向深色文字（浅色着色方案）
+ * @param {number} accentHue 当前节点的分支强调色相
+ */
+function pickTextColor(backdropRgb, hue, preferDark, accentHue) {
+  const backdropLum = relativeLuminance(...backdropRgb);
+  const strategies = [
+    { hue: hue + 180, bonus: 0.42, name: 'complementary' },
+    { hue: hue + 150, bonus: 0.26, name: 'split' },
+    { hue: hue + 210, bonus: 0.26, name: 'split' },
+    { hue: hue + 30, bonus: 0.2, name: 'analogous' },
+    { hue: hue - 30, bonus: 0.2, name: 'analogous' },
+    { hue: accentHue, bonus: 0.62, name: 'accent' },
+    { hue: 0, saturation: 0, bonus: 0, name: 'neutral' },
+  ];
+
+  const lightnessRange = preferDark
+    ? [0.08, 0.12, 0.16, 0.2, 0.24, 0.28, 0.32, 0.36]
+    : [0.62, 0.68, 0.74, 0.8, 0.86, 0.92, 0.96];
+
+  let best = null;
+  for (const strategy of strategies) {
+    const saturation = strategy.saturation ?? 0.5;
+    for (const lightness of lightnessRange) {
+      const rgb = strategy.saturation === 0
+        ? hslToRgb(0, 0, preferDark ? lightness : lightness)
+        : hslToRgb(strategy.hue, saturation, lightness);
+      const ratio = contrastRatio(backdropLum, relativeLuminance(...rgb));
+      if (ratio < TARGET_RATIO) continue;
+      // 对比度封顶到 8：达标后让色相和谐度有实际话语权，
+      // 避免一味选择近白/近黑，从而得到更有设计感的文字颜色。
+      const score = Math.min(ratio, 8) + strategy.bonus * 2.2;
+      if (!best || score > best.score) {
+        best = { rgb, ratio, score, strategy: strategy.name, lightness };
+      }
+    }
+  }
+
+  // 极端背景（着色已到上限仍不足 4.5）时取对比度最大的候选
+  if (!best) {
+    for (const strategy of strategies) {
+      for (const lightness of lightnessRange) {
+        const rgb = strategy.saturation === 0
+          ? hslToRgb(0, 0, lightness)
+          : hslToRgb(strategy.hue, strategy.saturation ?? 0.5, lightness);
+        const ratio = contrastRatio(backdropLum, relativeLuminance(...rgb));
+        if (!best || ratio > best.ratio) best = { rgb, ratio, score: ratio, strategy: strategy.name, lightness };
+      }
+    }
+  }
+
+  const [r, g, b] = best.rgb;
+  const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  const shadowColor = preferDark ? '255,255,255' : '0,0,0';
+  return {
+    hex,
+    rgb: best.rgb,
+    ratio: best.ratio,
+    strategy: best.strategy,
+    shadow: `0 1px 8px rgba(${shadowColor},${preferDark ? 0.45 : 0.6})`,
+  };
+}
+
+/* ----------------------------------------------------------
+   主类
+   ---------------------------------------------------------- */
 export class ContrastGuard {
   constructor({ map, camera, nodeView }) {
     this.map = map;
     this.camera = camera;
     this.nodeView = nodeView;
 
-    this.pixels = null;      // { data, width, height }
-    this.imageMeta = null;   // { width, height } 原始图尺寸
-    this.tainted = false;    // 跨域无法采样
-    this.baseLuminance = 0.12; // 默认星云背景的近似亮度
+    this.pixels = null;
+    this.imageMeta = null;
+    this.tainted = false;
+    this.baseRgb = [18, 20, 36]; // 默认星云背景
   }
 
-  /** 背景变化时调用：img 为已解码的 HTMLImageElement，渐变时为 null */
   setBackgroundImage(img, source) {
     this.pixels = null;
     this.imageMeta = null;
     this.tainted = false;
-    this.baseLuminance = /gradient/i.test(source || '')
-      ? estimateGradientLuminance(source)
-      : 0.12;
+    this.baseRgb = /gradient/i.test(source || '')
+      ? (estimateGradientRGB(source) ?? [18, 20, 36])
+      : [18, 20, 36];
 
     if (!img || !img.naturalWidth) return;
 
@@ -102,56 +213,53 @@ export class ContrastGuard {
       canvas.height = SAMPLE_H;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(img, 0, 0, SAMPLE_W, SAMPLE_H);
-      const { data } = ctx.getImageData(0, 0, SAMPLE_W, SAMPLE_H);
-      this.pixels = { data, width: SAMPLE_W, height: SAMPLE_H };
-    } catch (error) {
-      // 跨域图片：无法读取像素，使用保守方案
+      this.pixels = { data: ctx.getImageData(0, 0, SAMPLE_W, SAMPLE_H).data, width: SAMPLE_W, height: SAMPLE_H };
+    } catch {
       this.tainted = true;
+      this.baseRgb = [18, 20, 36];
       console.info('[MindFlow] 背景图跨域，已启用保守对比度方案');
     }
   }
 
-  /** 屏幕坐标 → 背景图归一化坐标（模拟 background-size: cover） */
   toImageNormalized(sx, sy, viewportW, viewportH) {
     const { width: iw, height: ih } = this.imageMeta;
     const scale = Math.max(viewportW / iw, viewportH / ih);
     const renderW = iw * scale;
     const renderH = ih * scale;
-    const offsetX = (viewportW - renderW) / 2;
-    const offsetY = (viewportH - renderH) / 2;
     return {
-      nx: Math.min(1, Math.max(0, (sx - offsetX) / renderW)),
-      ny: Math.min(1, Math.max(0, (sy - offsetY) / renderH)),
+      nx: Math.min(1, Math.max(0, (sx - (viewportW - renderW) / 2) / renderW)),
+      ny: Math.min(1, Math.max(0, (sy - (viewportH - renderH) / 2) / renderH)),
     };
   }
 
-  /** 采样某屏幕点的背景亮度 */
-  sampleLuminance(sx, sy, viewportW, viewportH) {
-    if (!this.pixels) return this.baseLuminance;
+  /** 采样背景 RGB（而非仅亮度），供色相计算使用 */
+  sampleRgb(sx, sy, viewportW, viewportH) {
+    if (!this.pixels) return this.baseRgb;
     const { nx, ny } = this.toImageNormalized(sx, sy, viewportW, viewportH);
     const px = Math.min(this.pixels.width - 1, Math.max(0, Math.floor(nx * this.pixels.width)));
     const py = Math.min(this.pixels.height - 1, Math.max(0, Math.floor(ny * this.pixels.height)));
     const index = (py * this.pixels.width + px) * 4;
-    const { data } = this.pixels;
-    return pixelLuminance(data[index], data[index + 1], data[index + 2]);
+    return [this.pixels.data[index], this.pixels.data[index + 1], this.pixels.data[index + 2]];
   }
 
-  /** 计算并写入每个节点的自适应样式 */
   update(viewportW, viewportH) {
-    // 全局亮度：3×3 网格采样，用于让工具栏 / 设置面板在亮背景上切换为深色文字
-    let globalLuminance = 0;
+    // 全局平均色 → 决定是否让工具栏 / 面板切换亮色模式
+    let globalRgb = [0, 0, 0];
     for (let gx = 0; gx < 3; gx++) {
       for (let gy = 0; gy < 3; gy++) {
-        globalLuminance += this.sampleLuminance(
+        const rgb = this.sampleRgb(
           (viewportW * (gx + 0.5)) / 3,
           (viewportH * (gy + 0.5)) / 3,
           viewportW,
           viewportH
         );
+        globalRgb = globalRgb.map((v, i) => v + rgb[i] / 9);
       }
     }
-    globalLuminance /= 9;
-    document.body.classList.toggle('on-light-bg', globalLuminance > 0.45);
+    document.body.classList.toggle(
+      'on-light-bg',
+      relativeLuminance(...globalRgb) > 0.45
+    );
 
     for (const node of this.map.nodes.values()) {
       const entry = this.nodeView.elements.get(node.id);
@@ -160,50 +268,57 @@ export class ContrastGuard {
       const screen = this.camera.toScreen(node.x, node.y, viewportW, viewportH);
       const halfW = (entry.body.offsetWidth || 120) * this.camera.zoom * 0.5;
       const halfH = (entry.body.offsetHeight || 54) * this.camera.zoom * 0.5;
-
-      // 中心 + 四角采样，避免局部亮斑误判
-      const samples = [
-        [0, 0],
-        [-0.42, -0.42], [0.42, -0.42],
-        [-0.42, 0.42], [0.42, 0.42],
+      const samplePoints = [
+        [0, 0], [-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42],
       ];
-      let luminance = 0;
-      for (const [ox, oy] of samples) {
-        luminance += this.sampleLuminance(
+
+      let avg = [0, 0, 0];
+      for (const [ox, oy] of samplePoints) {
+        const rgb = this.sampleRgb(
           screen.x + ox * halfW,
           screen.y + oy * halfH,
           viewportW,
           viewportH
         );
+        avg = avg.map((v, i) => v + rgb[i] / samplePoints.length);
       }
-      luminance /= samples.length;
+      if (this.tainted) avg = [18, 20, 36];
 
-      // 跨域 / 无背景：使用保守深色着色方案
-      if (this.tainted) luminance = Math.max(luminance, 0.55);
+      const backdropLum = relativeLuminance(...avg);
+      const hsl = rgbToHsl(...avg);
+      const accentHex = PALETTE[node.accentIndex % PALETTE.length].hex;
+      const accentHue = rgbToHsl(...hexToRgb(accentHex)).h;
 
-      const alphaLightTint = minimumAlpha(luminance, LIGHT_TINT.lum, DARK_TEXT.lum);
-      const alphaDarkTint = minimumAlpha(luminance, DARK_TINT.lum, LIGHT_TEXT.lum);
-
-      let tint, text, alpha;
-      if (alphaLightTint <= alphaDarkTint) {
-        tint = LIGHT_TINT;
-        text = DARK_TEXT;
-        alpha = alphaLightTint;
-      } else {
-        tint = DARK_TINT;
-        text = LIGHT_TEXT;
-        alpha = alphaDarkTint;
-      }
-
-      // 轻微向下取整，保留玻璃通透感；最差情况下由 MAX_ALPHA 兜底
+      // 先用中性文字估算两套着色方案所需的最小 alpha
+      const alphaLightTint = minimumAlpha(backdropLum, LIGHT_TINT.lum, 0.0175);
+      const alphaDarkTint = minimumAlpha(backdropLum, DARK_TINT.lum, 0.947);
+      const preferDark = alphaLightTint <= alphaDarkTint;
+      const tint = preferDark ? LIGHT_TINT : DARK_TINT;
+      let alpha = Math.min(alphaLightTint, alphaDarkTint);
       alpha = Math.round(alpha * 25) / 25;
 
+      // 单击聚焦：额外提升着色浓度（不透明度），再次单击恢复
+      if (node.focused) alpha = Math.min(0.95, alpha + 0.26);
+
+      // 着色后的实际底色，用于色彩候选评估
+      const effectiveRgb = avg.map((v, i) => v * (1 - alpha) + tint.rgb[i] * alpha);
+      const text = pickTextColor(effectiveRgb, hsl.h, preferDark, accentHue);
+
+      // 元信息用同色相、略向底色靠拢的明度，保持整体色调统一
+      const metaHsl = rgbToHsl(...text.rgb);
+      const metaLightness = preferDark
+        ? Math.min(0.72, metaHsl.l + 0.2)
+        : Math.max(0.28, metaHsl.l - 0.2);
+      const metaRgb = hslToRgb(metaHsl.h, metaHsl.s * 0.8, metaLightness);
+
       this.nodeView.setContrast(node.id, {
-        textColor: text.label,
+        textColor: text.hex,
         textShadow: text.shadow,
-        tintRgb: tint.rgb,
+        tintRgb: tint.rgb.join(', '),
         tintAlpha: alpha.toFixed(3),
-        metaColor: text === DARK_TEXT ? 'rgba(20, 35, 45, .8)' : 'rgba(255, 255, 255, .85)',
+        metaColor: `rgb(${metaRgb.join(', ')})`,
+        contrastRatio: text.ratio,
+        strategy: text.strategy,
       });
     }
   }

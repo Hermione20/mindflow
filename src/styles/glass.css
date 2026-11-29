@@ -98,10 +98,23 @@
   transition: opacity 0.4s ease, transform 0.5s var(--ease-spring);
   pointer-events: none;
 }
-.node.is-selected .node__halo {
+.node.is-selected .node__halo,
+.node.is-focused .node__halo {
   opacity: 1;
   transform: scale(1);
   animation: halo-breathe 2.8s ease-in-out infinite;
+}
+/* 单击聚焦：着色更浓、边缘更高光，状态由模型 focused 字段持续保留 */
+.node.is-focused .node__body {
+  transform: translate(-50%, -50%) scale(1.06);
+}
+.node.is-focused .node__surface {
+  border-color: rgba(255, 255, 255, 0.5);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.6),
+    inset 0 -10px 26px rgba(4, 4, 20, 0.2),
+    0 20px 48px rgba(0, 0, 0, 0.5),
+    0 0 60px rgba(var(--node-rgb), 0.55);
 }
 
 /* ------------------------------------------------------------
@@ -165,6 +178,52 @@
     inset 0 -10px 26px rgba(4, 4, 20, 0.24),
     0 20px 44px rgba(0, 0, 0, 0.48),
     0 0 52px rgba(var(--node-rgb), 0.5);
+}
+
+.glass-filters {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 边缘折射层：只对边缘遮罩区域做位移，中心保持清晰
+   backdrop-filter 负责折射真实背景，filter 负责扭曲自身高光作为增强 */
+.node__refraction {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 24% 14%, rgba(255, 255, 255, 0.52), transparent 52%),
+    linear-gradient(
+      135deg,
+      rgba(var(--node-rgb), 0.34),
+      rgba(255, 255, 255, 0.05) 52%,
+      rgba(var(--node-rgb), 0.26)
+    );
+  -webkit-backdrop-filter: url(#liquid-refract) blur(2px);
+  backdrop-filter: url(#liquid-refract) blur(2px);
+  filter: url(#liquid-refract);
+  transform: scale(1.018);
+  opacity: 0.72;
+  -webkit-mask: radial-gradient(ellipse closest-side at 50% 50%, transparent 50%, rgba(0, 0, 0, 0.35) 72%, #000 100%);
+  mask: radial-gradient(ellipse closest-side at 50% 50%, transparent 50%, rgba(0, 0, 0, 0.35) 72%, #000 100%);
+  transition: opacity 0.35s ease, transform 0.5s var(--ease-spring);
+}
+.node:hover .node__refraction,
+.node.is-selected .node__refraction,
+.node.is-focused .node__refraction {
+  opacity: 0.95;
+  transform: scale(1.035);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .node__refraction {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 /* 约 1px 的锥形渐变细高光边：模拟玻璃厚度与边缘折光

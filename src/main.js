@@ -130,6 +130,15 @@ class App {
     this.camera.reset();
   }
 
+  /** 单击切换节点聚焦态：着色浓度变化持续保留，再次单击恢复 */
+  toggleFocus(id) {
+    const node = this.map.getNode(id);
+    if (!node) return;
+    node.focused = !node.focused;
+    this.nodeView.setFocused(id, node.focused);
+    this.contrast.update(innerWidth, innerHeight);
+  }
+
   /** 连接线显示 / 隐藏（快捷键 H） */
   toggleLinks() {
     this.linksVisible = !this.linksVisible;

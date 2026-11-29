@@ -57,6 +57,7 @@ export class MindMap {
       phase: Math.random() * Math.PI * 2, // 漂浮相位，避免同步
       angle: 0,                            // 布局方向，供子节点切线排布使用
       size,                                // 单节点缩放倍率（右下角手柄可调）
+      focused: false,                      // 单击聚焦态：着色浓度提升且持续保留
       collapsed: false,
       createdAt: performance.now(),
     };
@@ -194,6 +195,7 @@ export class MindMap {
         accentIndex: n.accentIndex,
         depth: n.depth,
         size: n.size,
+        focused: n.focused,
         x: Math.round(n.x),
         y: Math.round(n.y),
       })),
@@ -212,6 +214,7 @@ export class MindMap {
         accentIndex: raw.accentIndex ?? 0,
         depth: raw.depth ?? 0,
         size: raw.size ?? 1,
+        focused: raw.focused ?? false,
         x: raw.x ?? 0,
         y: raw.y ?? 0,
         tx: raw.x ?? 0,
