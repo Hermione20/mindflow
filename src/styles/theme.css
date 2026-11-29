@@ -727,13 +727,15 @@ body.on-light-bg .style-apply-all {
   color: #14232d;
 }
 
-.bg-presets {
+.bg-presets,
+.demo-presets {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 7px;
   margin-bottom: 14px;
 }
-.bg-preset {
+.bg-preset,
+.demo-preset {
   padding: 8px 6px;
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.05);
@@ -742,12 +744,14 @@ body.on-light-bg .style-apply-all {
   font-size: 11px;
   transition: background 0.25s, color 0.25s, transform 0.35s var(--ease-spring), border-color 0.25s;
 }
-.bg-preset:hover {
+.bg-preset:hover,
+.demo-preset:hover {
   background: rgba(255, 255, 255, 0.12);
   color: var(--text);
   transform: translateY(-1px);
 }
-.bg-preset.is-active {
+.bg-preset.is-active,
+.demo-preset.is-active {
   background: linear-gradient(135deg, rgba(124, 92, 255, 0.35), rgba(34, 211, 238, 0.2));
   border-color: rgba(124, 92, 255, 0.6);
   color: #fff;
@@ -854,15 +858,18 @@ body.on-light-bg .settings-section {
 }
 body.on-light-bg .icon-btn,
 body.on-light-bg .bg-preset,
+body.on-light-bg .demo-preset,
 body.on-light-bg .status-pill {
   background: rgba(20, 35, 45, 0.08);
   border-color: rgba(20, 35, 45, 0.18);
 }
 body.on-light-bg .icon-btn:hover,
-body.on-light-bg .bg-preset:hover {
+body.on-light-bg .bg-preset:hover,
+body.on-light-bg .demo-preset:hover {
   background: rgba(20, 35, 45, 0.16);
 }
-body.on-light-bg .bg-preset.is-active {
+body.on-light-bg .bg-preset.is-active,
+body.on-light-bg .demo-preset.is-active {
   background: linear-gradient(135deg, rgba(28, 107, 118, 0.28), rgba(28, 107, 118, 0.14));
   border-color: rgba(28, 107, 118, 0.55);
   color: #14232d;

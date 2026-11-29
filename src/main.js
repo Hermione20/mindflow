@@ -13,7 +13,7 @@ import './styles/motion.css';
 import { MindMap } from './core/mindmap.js';
 import { STYLE_PRESETS } from './config.js';
 import { Camera, stepNode } from './core/physics.js';
-import { PHYSICS, PALETTE, DEFAULT_BACKGROUND } from './config.js';
+import { PHYSICS, PALETTE, DEFAULT_BACKGROUND, DEMOS, DEFAULT_DEMO } from './config.js';
 import { NodeView } from './ui/nodeView.js';
 import { LinkLayer } from './ui/linkLayer.js';
 import { Effects } from './ui/effects.js';
@@ -23,8 +23,17 @@ import { ContrastGuard } from './ui/contrast.js';
 
 class App {
   constructor() {
-    this.map = MindMap.seed();
+    // 示例地图：?demo=inspiration 可切回最初的灵感脑图
+    const requestedDemo = new URLSearchParams(location.search).get('demo');
+    this.demoId = DEMOS[requestedDemo] ? requestedDemo : DEFAULT_DEMO;
+    this.map = MindMap.seed(DEMOS[this.demoId].data);
+
     this.camera = new Camera();
+    // 激素地图有 28 个节点，开场自动收一档，保证一屏看全
+    if (this.map.nodes.size > 24) {
+      this.camera.tzoom = 0.7;
+      this.camera.ty = -10;
+    }
     this.camera.snap();
 
     this.stage = document.getElementById('stage');
@@ -202,6 +211,18 @@ class App {
   bindSettings() {
     const panel = document.getElementById('settings-panel');
     const on = (id, event, handler) => document.getElementById(id)?.addEventListener(event, handler);
+
+    // 示例脑图切换（带参数重新载入，避免重建整套视图状态）
+    document.querySelectorAll('.demo-preset').forEach((button) => {
+      const isActive = button.dataset.demo === this.demoId;
+      button.classList.toggle('is-active', isActive);
+      button.addEventListener('click', () => {
+        if (button.dataset.demo === this.demoId) return;
+        const url = new URL(location.href);
+        url.searchParams.set('demo', button.dataset.demo);
+        location.href = url.toString();
+      });
+    });
 
     on('btn-settings', 'click', () => {
       panel.hidden = !panel.hidden;

@@ -116,6 +116,15 @@
         </div>
 
         <section class="settings-section">
+          <div class="settings-section__title">示例脑图</div>
+          <div class="demo-presets">
+            <button class="demo-preset" data-demo="hormones">激素速查</button>
+            <button class="demo-preset" data-demo="inspiration">灵感脑图</button>
+          </div>
+          <p class="settings-tip">激素速查：7 条激素主枝，每枝按「管什么 → 何时升高 → 失衡信号」挂 3 个叶子。切换后页面会重新载入。</p>
+        </section>
+
+        <section class="settings-section">
           <div class="settings-section__title">连接线</div>
           <label class="settings-row">
             <span>显示连接线</span>
@@ -178,8 +187,8 @@
               <input id="ns-dispersion" type="range" min="0" max="100" value="8" />
             </label>
             <label class="settings-row settings-row--stack">
-              <span class="settings-row__label">柔雾 frost <b id="ns-frost-value">2</b></span>
-              <input id="ns-frost" type="range" min="0" max="100" value="2" />
+              <span class="settings-row__label">柔雾 frost <b id="ns-frost-value">0</b></span>
+              <input id="ns-frost" type="range" min="0" max="100" value="0" />
             </label>
             <label class="settings-row settings-row--stack">
               <span class="settings-row__label">边缘扩散 spread <b id="ns-spread-value">45</b></span>

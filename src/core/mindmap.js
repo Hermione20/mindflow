@@ -140,6 +140,13 @@ export class MindMap {
     // 一级分支：椭圆环
     const branches = root.collapsed ? [] : this.getChildren(root.id);
     if (branches.length) {
+      // 分支多（≥6）时切线排布会让相邻分支的叶子互相压住，
+      // 改用等角扇面：所有叶子均匀落在同一圈上，按父分支分组。
+      if (branches.length >= 6) {
+        this.layoutFan(branches);
+        return;
+      }
+
       const total = branches.reduce((sum, kid) => sum + leafCount(kid), 0);
       let cursor = -Math.PI / 2; // 从正上方开始顺时针
       for (const kid of branches) {
@@ -152,6 +159,45 @@ export class MindMap {
         this.placeTangentially(kid);
         cursor += share;
       }
+    }
+  }
+
+  /**
+   * 等角扇面布局（分支 ≥6 时启用）
+   * 叶子数决定整圈的角步长，叶子均分在半径 leafR 的圆上；
+   * 每条分支落在自己那组叶子的中间角度，像一把打开的折扇。
+   */
+  layoutFan(branches) {
+    const total = branches.reduce(
+      (sum, branch) => sum + Math.max(1, this.getChildren(branch.id).length),
+      0
+    );
+    const step = (Math.PI * 2) / total;
+    const branchRx = 360, branchRy = 240;
+    const leafRx = 680, leafRy = 430;
+    let cursor = -Math.PI / 2;
+
+    for (const branch of branches) {
+      const kids = this.getChildren(branch.id);
+      const count = Math.max(1, kids.length);
+      const mid = cursor + (step * (count - 1)) / 2;
+
+      branch.angle = mid;
+      branch.depth = 1;
+      branch.tx = Math.cos(mid) * branchRx;
+      branch.ty = Math.sin(mid) * branchRy;
+
+      kids.forEach((kid, index) => {
+        const angle = cursor + step * index;
+        kid.angle = angle;
+        kid.depth = 2;
+        kid.tx = Math.cos(angle) * leafRx;
+        kid.ty = Math.sin(angle) * leafRy;
+        // 扇面只负责两级；叶子下面若继续长出节点，仍走切线排布
+        this.placeTangentially(kid);
+      });
+
+      cursor += step * count;
     }
   }
 
@@ -238,16 +284,16 @@ export class MindMap {
   /* ----------------------------------------------------------
      演示数据
      ---------------------------------------------------------- */
-  static seed() {
+  static seed(data = SEED_DATA) {
     const map = new MindMap();
     const root = map.createNode({
-      text: SEED_DATA.root,
+      text: data.root,
       accentIndex: 0,
       x: 0,
       y: 0,
     });
 
-    SEED_DATA.branches.forEach((branch, index) => {
+    data.branches.forEach((branch, index) => {
       const parent = map.createNode({
         text: branch.text,
         parentId: root.id,

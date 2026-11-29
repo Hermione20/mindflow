@@ -104,3 +104,39 @@ export const SEED_DATA = {
     },
   ],
 };
+
+/**
+ * 示例二：激素速查表 → 辐射脑图
+ *
+ * 一张「激素 × 三个维度」的表格，在这里被拆成 7 条主枝，
+ * 每条主枝下面统一按「它管什么 → 何时升高 → 失衡信号」的顺序挂 3 个叶子，
+ * 叶子的排列顺序本身就是表格的列序。
+ */
+export const HORMONE_SEED = {
+  root: '激素与状态',
+  branches: [
+    { text: '皮质醇', children: ['动员能量', '压力 · 熬夜', '焦虑 · 失眠'] },
+    { text: '多巴胺', children: ['期待与奖赏', '新鲜刺激', '阈值升高'] },
+    { text: '血清素', children: ['情绪稳定', '光照 · 运动', '低落 · 易怒'] },
+    { text: '催产素', children: ['信任与依恋', '拥抱 · 亲密', '社交疏离'] },
+    { text: '内啡肽', children: ['镇痛 · 愉悦', '中高强度运动', '耐痛力下降'] },
+    { text: '褪黑素', children: ['昼夜节律', '黑暗 · 夜间', '入睡困难'] },
+    { text: '肾上腺素', children: ['瞬间警觉', '惊吓 · 突发', '心悸 · 紧张'] },
+  ],
+};
+
+/** 示例切换表 */
+export const DEMOS = {
+  hormones: {
+    label: '激素速查',
+    tip: '7 条激素主枝，每枝 3 个维度：管什么 / 何时升高 / 失衡信号',
+    data: HORMONE_SEED,
+  },
+  inspiration: {
+    label: '灵感脑图',
+    tip: '最初的液态玻璃演示：5 条分支、3 层结构',
+    data: SEED_DATA,
+  },
+};
+
+export const DEFAULT_DEMO = 'hormones';
