@@ -1,537 +1,292 @@
 /**
- * dive.js — 深潜推演的脚本内容
+ * dive.js — 深潜推演的文案模板（这里只有「话」，没有「图」）
  *
- * 结构约定（改内容只改这个文件，不要动逻辑）：
- *   DIVE_SCRIPTS[demoId] = {
- *     title / lead          开场文案
- *     targets: [{ id, label, hook, branch, closing, layers: [Layer] }]
- *   }
- *   Layer = { key, label, en, prompt, options: [Option] }
- *   Option = { label, node?, insight, link? }
- *      label   卡片上的选项措辞（回答那句提问）
- *      node    脑图上长出的短标签，省略则用 label
- *      insight 选完之后给出的那段「啊，原来如此」
- *      link    关联层用：要牵手的另一条主枝文字，会画一条虚线
+ * 为什么不再写死主题：市面上任何一张脑图、任何一个节点都该能被深潜。
+ * 所以每一句都由「通用句式 + 当前节点的上下文」拼出来，换主题、换成你自己的
+ * 脑图，都不用改代码。素材全部来自图本身，深潜才具备可迁移性。
  *
- * 五层的顺序是固定的认知阶梯：直觉 → 机制 → 边界 → 关联 → 迁移。
- * 它先给身体经验，再拆因果，再用反例校准边界，再横向连线，最后落到自己的场景。
+ * 上下文 ctx 由 core/divePlan.js 现算：
+ *   { text, parent, siblings[], children[], branches[], others[], depth }
+ *     text      入口节点的文字
+ *     parent    父节点文字（根节点没有）
+ *     siblings  同级的其他节点文字
+ *     children  它自己下挂的分支文字
+ *     branches  图上**其他**一级主枝的文字（关联层就靠它们牵线）
+ *     others    图上其余节点的文字（找不到主枝时的替代素材）
+ *
+ * 改文案只改这个文件，别在这里碰 DOM 或模型。
  */
 
-const LAYER_META = {
-  intuition: { label: '直觉', en: 'INTUITION' },
-  mechanism: { label: '机制', en: 'MECHANISM' },
-  boundary: { label: '边界', en: 'BOUNDARY' },
-  association: { label: '关联', en: 'ASSOCIATION' },
-  transfer: { label: '迁移', en: 'TRANSFER' },
+/** 图上节点文字可能很长，长进选项里就截断 */
+const short = (text, max = 8) => {
+  const value = String(text ?? '').trim();
+  return value.length > max ? `${value.slice(0, max)}…` : value;
 };
 
-/** 给每层补上统一的 key / label / en，脚本里只写 prompt 和 options */
-const layer = (key, prompt, options) => ({
-  key,
-  ...LAYER_META[key],
-  prompt,
-  options,
-});
-
-const CORTISOL = {
-  id: 'cortisol',
-  label: '皮质醇',
-  hook: '被叫「压力激素」，可它本身不是敌人',
-  branch: '皮质醇',
-  closing: '皮质醇是一张有时限的动员令：真正决定它好坏的，不是高低，而是有没有恢复窗口。',
-  layers: [
-    layer('intuition', '早上被闹钟惊醒、心跳加快的那一下，是什么在动？', [
-      {
-        label: '身体的预备铃',
-        node: '预备铃',
-        insight: '它不制造情绪，只把血糖、血压提前调高 —— 一张「现在要用能量」的动员令。',
-      },
-      {
-        label: '一盏关不掉的灯',
-        node: '关不掉的灯',
-        insight: '问题从来不是灯亮，而是灯关不掉。慢性压力就是灯一直开着，房间迟早过热。',
-      },
-      {
-        label: '一笔高息贷款',
-        node: '高息贷款',
-        insight: '应急时极其有效，代价是利息：睡眠、免疫、腹部脂肪，都记在这张账上。',
-      },
-    ]),
-    layer('mechanism', '从「看见威胁」到「血糖升高」，中间隔了几道门？', [
-      {
-        label: '脑 → 肾上腺 → 肝脏',
-        node: '三级接力',
-        insight: '下丘脑下令、垂体转发、肾上腺分泌，最后肝脏把储备放出来 —— 三级接力，谁都不能跳。',
-      },
-      {
-        label: '它直接作用于每个细胞',
-        node: '全身受体',
-        insight: '受体确实遍布全身，但核心指令只有一句：把储备拿出来用。',
-      },
-      {
-        label: '先有情绪，才有激素',
-        node: '情绪在后',
-        insight: '顺序常常是反的：身体先进入状态，情绪是事后的解释。',
-      },
-    ]),
-    layer('boundary', '哪种情况里，「皮质醇高」其实不必焦虑？', [
-      {
-        label: '刚跑完步、刚吵完架',
-        node: '急性峰值',
-        insight: '这是设计好的正常反应，几十分钟内自己回落 —— 系统在工作，不是坏了。',
-      },
-      {
-        label: '长期熬夜加空腹咖啡',
-        node: '双重加压',
-        insight: '这才是真问题：持续输入压力信号，却没有一个恢复窗口。',
-      },
-      {
-        label: '早上八点测出偏高',
-        node: '晨峰',
-        insight: '它本来就有清晨高峰，脱离时间点谈高低，没有意义。',
-      },
-    ]),
-    layer('association', '在这张图里，它最该和哪一支牵上手？', [
-      {
-        label: '褪黑素',
-        node: '昼夜轴的反端',
-        link: '褪黑素',
-        insight: '同一根昼夜轴的两端：晨光推高皮质醇，夜色托起褪黑素。',
-      },
-      {
-        label: '肾上腺素',
-        node: '秒级与分钟级',
-        link: '肾上腺素',
-        insight: '一个是秒级警报，一个是分钟到小时的续航 —— 一个冲刺，一个拉长战线。',
-      },
-      {
-        label: '多巴胺',
-        node: '压力借走驱动',
-        link: '多巴胺',
-        insight: '慢性压力会压住奖赏响应：越紧绷，越难被小事点亮。',
-      },
-    ]),
-    layer('transfer', '只能改一件小事把它降下来，你改哪件？', [
-      {
-        label: '给压力一个明确的结束点',
-        node: '结束点',
-        insight: '不是减少压力，而是让身体看见「威胁过去了」—— 恢复需要被安排，不会自动发生。',
-      },
-      {
-        label: '先把睡眠补回来',
-        node: '睡眠优先',
-        insight: '睡眠是它唯一的清零机制，缺觉等于把昨天的压力滚进今天。',
-      },
-      {
-        label: '把咖啡挪到早餐之后',
-        node: '咖啡后移',
-        insight: '空腹咖啡是在晨峰上再叠一层刺激，血糖曲线会更陡。',
-      },
-    ]),
-  ],
+/** 稳定的字符串哈希：同一节点每次拿到的迁移选项顺序一致，不同节点略有不同 */
+const hash = (text) => {
+  let value = 0;
+  for (let i = 0; i < text.length; i += 1) value = (value * 31 + text.charCodeAt(i)) % 100000;
+  return value;
 };
 
-const DOPAMINE = {
-  id: 'dopamine',
-  label: '多巴胺',
-  hook: '它管的是「想要」，不是「喜欢」',
-  branch: '多巴胺',
-  closing: '多巴胺是驱动力，不是快乐本身：它押注在「可能发生」的那一瞬间，所以最难对付的是阈值。',
-  layers: [
-    layer('intuition', '拆快递最上头的，是拆的那一下，还是拿到之后？', [
-      {
-        label: '拆开前的那几秒',
-        node: '拆开前',
-        insight: '峰值出现在「奖励可能发生」之前 —— 它押注的是期待，不是结果。',
-      },
-      {
-        label: '拿到手的一瞬间',
-        node: '到手瞬间',
-        insight: '得到时它反而回落，这就是「买到就空虚」的生理版本。',
-      },
-      {
-        label: '用完很久之后',
-        node: '之后',
-        insight: '满足感是内啡肽与血清素的地盘，和多巴胺不是同一件事。',
-      },
-    ]),
-    layer('mechanism', '为什么短视频停不下来，读书却很难开始？', [
-      {
-        label: '反馈来得太快',
-        node: '即时反馈',
-        insight: '即时加上不可预测，是最强的强化程序 —— 老虎机就是照这个造的。',
-      },
-      {
-        label: '读书没有奖励',
-        node: '延迟奖励',
-        insight: '有，只是延迟。多巴胺对延迟奖励的估值天然打折。',
-      },
-      {
-        label: '只是意志力不够',
-        node: '结构问题',
-        insight: '把一切归给意志力，会掩盖真问题：你所在的环境在持续喂高刺激。',
-      },
-    ]),
-    layer('boundary', '哪种「多巴胺不足」其实是误判？', [
-      {
-        label: '刷完之后空落落',
-        node: '阈值抬高',
-        insight: '不是水平低，是阈值被抬高了：同样的刺激，不再给同样的响应。',
-      },
-      {
-        label: '对什么都没兴趣',
-        node: '真实的低落',
-        insight: '这才是该认真对待的信号，常与睡眠、光照、慢性压力绑在一起。',
-      },
-      {
-        label: '运动完反而更想动',
-        node: '正向循环',
-        insight: '这是上调不是下调：动起来的多巴胺会奖励「继续动」。',
-      },
-    ]),
-    layer('association', '它最该和哪一支牵上手？', [
-      {
-        label: '皮质醇',
-        node: '紧绷压住奖赏',
-        link: '皮质醇',
-        insight: '慢性压力会压住奖赏响应：紧绷的人不是不想要，是要不动。',
-      },
-      {
-        label: '内啡肽',
-        node: '追与撑过',
-        link: '内啡肽',
-        insight: '一个追「还没得到」，一个奖励「已经撑过去」，运动时两者接力。',
-      },
-      {
-        label: '催产素',
-        node: '另一种供给',
-        link: '催产素',
-        insight: '人际联结是低成本、可持续的奖赏，是短视频之外的另一条供给线。',
-      },
-    ]),
-    layer('transfer', '想让驱动力回来，先动哪一处？', [
-      {
-        label: '给任务一个能完成的样子',
-        node: '可完成',
-        insight: '有明确的结束条件，大脑才能结算一次奖励 —— 无底洞不产生多巴胺。',
-      },
-      {
-        label: '每天留一段无聊',
-        node: '留白',
-        insight: '无聊是阈值回落的免费方式，让低刺激重新有味道。',
-      },
-      {
-        label: '先做两分钟',
-        node: '两分钟',
-        insight: '启动成本低于期待成本时，它才愿意下注。',
-      },
-    ]),
-  ],
-};
-
-const MELATONIN = {
-  id: 'melatonin',
-  label: '褪黑素',
-  hook: '它不催眠，只负责报时',
-  branch: '褪黑素',
-  closing: '褪黑素是「天黑」的信号，不是催眠药：能被它修好的是节律，不是焦虑。',
-  layers: [
-    layer('intuition', '关灯躺下之后，让你困的是「累」，还是「黑」？', [
-      {
-        label: '是「黑」',
-        node: '天黑信号',
-        insight: '它是光的反面：不负责催眠，只负责宣布「可以切换模式了」。',
-      },
-      {
-        label: '是「累」',
-        node: '睡眠债',
-        insight: '累是腺苷在积累，另一套系统 —— 所以有人累到极点却睡不着。',
-      },
-      {
-        label: '两个都要',
-        node: '双条件',
-        insight: '一个给压力（睡意），一个给时机（节律），缺一个都容易翻来覆去。',
-      },
-    ]),
-    layer('mechanism', '为什么睡前刷手机会越刷越清醒？', [
-      {
-        label: '光把「天黑」的信号撤了',
-        node: '光信号',
-        insight: '视网膜直接向生物钟报时，屏幕够亮就等于「还没天黑」。',
-      },
-      {
-        label: '内容太刺激',
-        node: '唤醒度',
-        insight: '也是真的：唤醒度上去之后，就算激素够了也难入睡。',
-      },
-      {
-        label: '姿势不对',
-        node: '姿势',
-        insight: '姿势影响很小，真正起作用的是光和唤醒度。',
-      },
-    ]),
-    layer('boundary', '为什么有人补褪黑素完全没用？', [
-      {
-        label: '因为问题不在它',
-        node: '用错场景',
-        insight: '时差、轮班是它的强项；焦虑型失眠补它，基本无效。',
-      },
-      {
-        label: '因为剂量不够',
-        node: '剂量迷思',
-        insight: '常用剂量已远超生理水平，加量不会更有效，只会更昏。',
-      },
-      {
-        label: '因为吃得太晚',
-        node: '时机',
-        insight: '时机确实关键：它调的是相位，不是开关。',
-      },
-    ]),
-    layer('association', '它最该和哪一支牵上手？', [
-      {
-        label: '皮质醇',
-        node: '同一根轴的另一端',
-        link: '皮质醇',
-        insight: '同一根昼夜轴的两端：晨光推高皮质醇，夜色托起褪黑素。',
-      },
-      {
-        label: '血清素',
-        node: '上游原料',
-        link: '血清素',
-        insight: '血清素是它的上游原料：白天有光、有活动，夜里才转得动。',
-      },
-      {
-        label: '肾上腺素',
-        node: '顶掉困意',
-        link: '肾上腺素',
-        insight: '夜间肾上腺素偏高会把「困」直接顶掉，这就是焦虑时睡不着的体感。',
-      },
-    ]),
-    layer('transfer', '想今晚就睡得着，先改哪一件？', [
-      {
-        label: '起床后去见十分钟自然光',
-        node: '晨光定锚',
-        insight: '早晨的光给节律定锚，晚上自然到点就困。',
-      },
-      {
-        label: '把晚上的灯调暗',
-        node: '亮度优先',
-        insight: '亮度比色温更重要：让环境「像傍晚」，比换灯泡有效。',
-      },
-      {
-        label: '固定起床，而不是固定睡觉',
-        node: '固定起床',
-        insight: '起床时间是锚点，睡意是它的回声。',
-      },
-    ]),
-  ],
-};
-
-const GLASS = {
-  id: 'glass',
-  label: '液态玻璃',
-  hook: '高级感来自「大部分地方什么都没做」',
-  branch: '视觉冲击',
-  closing: '液态玻璃不是材质，是关系：它有多好看，取决于它后面的那张图有多合适。',
-  layers: [
-    layer('intuition', '第一眼看到它，你更像看到「玻璃」还是「水」？', [
-      {
-        label: '更像水',
-        node: '水的表面',
-        insight: '它借的是液体的表面张力：边缘收拢、内部透明、高光沿着曲面跑。',
-      },
-      {
-        label: '更像玻璃',
-        node: '玻璃的厚度',
-        insight: '玻璃给的是厚度与折射，而液态感来自边界那一点点不规则。',
-      },
-      {
-        label: '都不是，像没做满的界面',
-        node: '未完成感',
-        insight: '这个直觉最准：它的高级来自克制 —— 大部分面积什么都不做。',
-      },
-    ]),
-    layer('mechanism', '一个平面 div，怎么让人相信它有厚度？', [
-      {
-        label: '边缘一圈亮线',
-        node: '边缘高光',
-        insight: '高光落在轮廓内侧 1px，人眼据此推断「这里是转折面」。',
-      },
-      {
-        label: '背景在边缘被推开',
-        node: '折射',
-        insight: '折射才是厚度的证据：背景被推开，说明中间有介质。',
-      },
-      {
-        label: '一层投影',
-        node: '投影',
-        insight: '投影只说明「浮起来了」，折射才说明「有厚度」。',
-      },
-    ]),
-    layer('boundary', '什么时候液态玻璃会突然变丑？', [
-      {
-        label: '背景太花',
-        node: '背景太碎',
-        insight: '它靠吃掉背景的细节来成立，背景越乱，折射越像噪点。',
-      },
-      {
-        label: '叠了太多层',
-        node: '层叠过载',
-        insight: '每多一层就损失一次对比度，两层以上文字开始糊。',
-      },
-      {
-        label: '动画太慢',
-        node: '响应太钝',
-        insight: '液体的可信度来自响应速度，慢半拍的折射像塑料。',
-      },
-    ]),
-    layer('association', '在这张图里，它最该和哪一支牵上手？', [
-      {
-        label: '视觉冲击',
-        node: '最省力的冲击',
-        link: '视觉冲击',
-        insight: '它是最省力的视觉冲击：不靠加法，靠让背景透过来。',
-      },
-      {
-        label: '产品创新',
-        node: '缝合内容与场景',
-        link: '产品创新',
-        insight: '玻璃的价值不在好看，而在把「内容」和「场景」缝在一起。',
-      },
-      {
-        label: '交互律动',
-        node: '可信度靠缓动',
-        link: '交互律动',
-        insight: '液体的可信度全靠缓动曲线，静止的玻璃只是一张半透明卡片。',
-      },
-    ]),
-    layer('transfer', '要把它用在真实产品里，先定哪一条？', [
-      {
-        label: '只在一个区域用它',
-        node: '局部使用',
-        insight: '稀缺性就是说服力，铺满全屏就变成了灰色蒙版。',
-      },
-      {
-        label: '先定背景，再定玻璃',
-        node: '背景优先',
-        insight: '玻璃是背景的函数，反过来做一定失败。',
-      },
-      {
-        label: '把文字提到最高对比',
-        node: '信息优先',
-        insight: '透明度可以给界面，不能给信息。',
-      },
-    ]),
-  ],
-};
-
-const LINK = {
-  id: 'link',
-  label: '思维链接',
-  hook: '连线是「关系」的可见形式',
-  branch: '思维链接',
-  closing: '连线的价值不在好看，而在它敢不敢表达强弱：一条线就是一句关于因果的承诺。',
-  layers: [
-    layer('intuition', '两个想法之间的那条线，更像绳子还是电流？', [
-      {
-        label: '更像绳子',
-        node: '张力',
-        insight: '绳子有张力：拉得越远，中间越绷 —— 这正是连线该有的弧度。',
-      },
-      {
-        label: '更像电流',
-        node: '方向',
-        insight: '电流有方向：谁指向谁，决定了理解的顺序。',
-      },
-      {
-        label: '像神经突触',
-        node: '突触',
-        insight: '突触会随使用变粗：常走的那条路，应该看起来更亮。',
-      },
-    ]),
-    layer('mechanism', '为什么曲线比直线更像「有关联」？', [
-      {
-        label: '因为它有起终点',
-        node: '方向暗示',
-        insight: '弧线天然带方向，直线更像并列。',
-      },
-      {
-        label: '因为它在中间让开了',
-        node: '让路',
-        insight: '弧度是给别的信息让路，是一种版面上的礼貌。',
-      },
-      {
-        label: '因为它在动',
-        node: '运动',
-        insight: '运动才是关联的证据，静止的线只是几何。',
-      },
-    ]),
-    layer('boundary', '什么时候不该画线？', [
-      {
-        label: '关系太多的时候',
-        node: '过载',
-        insight: '超过三条交叉，线就从信息变成噪音。',
-      },
-      {
-        label: '关系很弱的时候',
-        node: '弱关联',
-        insight: '画线就是承诺因果，弱关联该用位置暗示。',
-      },
-      {
-        label: '两个节点已经挨着',
-        node: '距离即关系',
-        insight: '距离本身就是关系，再画线是重复表达。',
-      },
-    ]),
-    layer('association', '它最该和哪一支牵上手？', [
-      {
-        label: '交互律动',
-        node: '抖动即相连',
-        link: '交互律动',
-        insight: '线跟着节点抖一下再稳住，人才会相信它们真的连着。',
-      },
-      {
-        label: '视觉冲击',
-        node: '最便宜的氛围',
-        link: '视觉冲击',
-        insight: '线是最便宜的氛围来源：几条弧线就能让画面呼吸起来。',
-      },
-      {
-        label: '未来延展',
-        node: '影响的记录',
-        link: '未来延展',
-        insight: '多人共创时，线会变成「谁影响了谁」的历史记录。',
-      },
-    ]),
-    layer('transfer', '想让连线真的有用，先改哪一处？', [
-      {
-        label: '先画骨架，再画联想',
-        node: '骨架优先',
-        insight: '层级线是语法，联想线是修辞，顺序不能反。',
-      },
-      {
-        label: '让线的粗细表达确信度',
-        node: '轻重',
-        insight: '越确定越实，越试探越虚。',
-      },
-      {
-        label: '故意留一条断掉的线',
-        node: '断线',
-        insight: '空白比连线更能提示「这里还没想通」。',
-      },
-    ]),
-  ],
-};
-
-export const DIVE_SCRIPTS = {
-  hormones: {
-    title: '把一个激素推到能讲清楚',
-    lead: '选一个入口。五个问题，一次只前进一步 —— 每答一题，脑图上就长出你自己的一块砖。',
-    targets: [CORTISOL, DOPAMINE, MELATONIN],
+/**
+ * 五层认知阶梯 —— 深潜的方法论内核，顺序不可换。
+ * 先给身体经验，再拆因果，再用反例校准边界，再横向连线，最后落到自己的场景。
+ */
+export const LAYER_LADDER = [
+  {
+    key: 'intuition',
+    label: '直觉',
+    en: 'INTUITION',
+    intent: '先用一个熟悉的经验给它落地',
   },
-  inspiration: {
-    title: '把一个设计直觉推到能讲清楚',
-    lead: '选一个入口。五个问题，一次只前进一步 —— 每答一题，脑图上就长出你自己的一块砖。',
-    targets: [GLASS, LINK],
+  {
+    key: 'mechanism',
+    label: '机制',
+    en: 'MECHANISM',
+    intent: '拆开它：谁下令、谁执行、中间隔几步',
   },
+  {
+    key: 'boundary',
+    label: '边界',
+    en: 'BOUNDARY',
+    intent: '找一个反例，看它什么时候不成立',
+  },
+  {
+    key: 'association',
+    label: '关联',
+    en: 'ASSOCIATION',
+    intent: '和旁边的概念牵上手，知识才成网',
+  },
+  {
+    key: 'transfer',
+    label: '迁移',
+    en: 'TRANSFER',
+    intent: '搬进你自己的场景，才算真的懂',
+  },
+];
+
+export const DIVE_COPY = {
+  lead: '图上任意一个节点都能当入口 —— 从下面挑，或者直接点图上那一个。五层问题一层比一层深，每答一层，图上就长出一块你自己的砖。',
+
+  railIdle: '选一个入口 · 共 5 层',
+
+  /** 自己写一句：给「图上的素材不够用」留的那个出口 */
+  freeText: {
+    label: '自己写一句',
+    placeholder: '用你自己的话说……',
+    insight: '你自己的话是最强的锚。能用自己的词换掉原来的词，说明它已经进了你的语言。',
+  },
+
+  /** 入口卡副标题：告诉用户这个入口有多少可拆的东西 */
+  targetNote: (ctx) => {
+    const kids = ctx.children.length;
+    const total = kids + ctx.siblings.length;
+    if (!total) return '孤零零一个节点，正好从头拆';
+    if (!kids) return `${ctx.siblings.length} 个同级参照 · 还没有下级`;
+    return `${kids} 条下级 · ${ctx.siblings.length} 个同级参照`;
+  },
+
+  prompt: {
+    intuition: (ctx) => `用一个你熟悉的经验解释「${ctx.text}」，你会拿什么打比方？`,
+    mechanism: (ctx) => `把「${ctx.text}」拆开：从起因到结果，中间隔了几步？`,
+    boundary: (ctx) => `「${ctx.text}」在什么情况下不成立？`,
+    association: (ctx) => `「${ctx.text}」和图上哪一条别的主枝牵得上手？`,
+    transfer: (ctx) => `把「${ctx.text}」搬进你自己的事里，最先会在哪用到？`,
+  },
+
+  /**
+   * 每层的候选措辞。
+   * 不是「对错选项」，而是三种不同的理解角度 —— 选哪个都会在图上长出一个节点，
+   * 所以它们必须都是真话。素材不够时退回到「动作」而不是「断言」。
+   */
+  options: {
+    intuition: (ctx) => {
+      const out = [];
+      const [sib0, sib1] = ctx.siblings;
+
+      if (sib0) {
+        out.push({
+          label: `它和「${sib0}」是同一类东西`,
+          node: `像「${short(sib0)}」`,
+          insight: `并排放，你就在分类。同类共享同一个使用场景 —— 一个出问题，另一个往往也跑不掉。`,
+        });
+      }
+      if (ctx.parent) {
+        out.push({
+          label: `它是「${ctx.parent}」里的一环`,
+          node: `在「${short(ctx.parent)}」之下`,
+          insight: `它存在的理由藏在「${ctx.parent}」里。先记住它服务谁，比记住它是什么更耐用。`,
+        });
+      }
+      if (sib1 || ctx.branches[0]) {
+        const contrast = sib1 ?? ctx.branches[0];
+        out.push({
+          label: `它和「${contrast}」是两条不同的路子`,
+          node: `对照「${short(contrast)}」`,
+          insight: `找一个不像的对照，比找一个像的更能看清轮廓：差别在哪里，定义就在哪里。`,
+        });
+      }
+      // 根节点是一类东西的合集：没有父也没有同级，改用「它由什么组成」
+      if (!ctx.parent && !ctx.siblings.length && ctx.children.length) {
+        out.unshift({
+          label: `它由「${ctx.children[0]}」「${ctx.children[1] ?? '…'}」这些组成`,
+          node: `${ctx.children.length} 块的合集`,
+          insight: `碰到一个装着一堆东西的名字，先别急着定义它 —— 先看它装了什么。构成的清单本身就是它的边界。`,
+        });
+      }
+      if (out.length < 2) {
+        out.push({
+          label: '把名词换成动词试试：它在做什么？',
+          node: '是个过程',
+          insight: `把名词换成动词试试。能说出它做了什么，它就不再是一个需要背的词。`,
+        });
+      }
+      return out.slice(0, 3);
+    },
+
+    mechanism: (ctx) => {
+      const out = [];
+      const [kid0, kid1] = ctx.children;
+
+      if (kid0 && kid1) {
+        out.push({
+          label: `先「${kid0}」，再「${kid1}」`,
+          node: `先 ${short(kid0)}`,
+          insight: `你在排序，而不只是罗列。第一步决定了后面所有步的可能空间 —— 顺序错了，每步都对也白搭。`,
+        });
+      }
+      if (kid0) {
+        out.push({
+          label: `关键在「${kid0}」这一步`,
+          node: `命门：${short(kid0)}`,
+          insight: `一条链上通常只有一两步是命门。改它，其它都跟着变；改别处，只是装饰。`,
+        });
+      }
+      if (ctx.parent) {
+        out.push({
+          label: `它由「${ctx.parent}」触发`,
+          node: `由「${short(ctx.parent)}」触发`,
+          insight: `往上问一层常常比往下拆更有用：很多「怎么办」的答案，藏在「谁先动的手」。`,
+        });
+      }
+      if (out.length < 2) {
+        out.push({
+          label: '分三段：触发 → 传导 → 结果',
+          node: '触发·传导·结果',
+          insight: '三段式是最小可用的因果模板。能塞进这三格，就已经能讲清楚了。',
+        });
+      }
+      return out.slice(0, 3);
+    },
+
+    boundary: (ctx) => {
+      const out = [];
+      // 直觉层已经用过第一个同级了，这里换一个，别让同一张脸出现三次
+      const sib = ctx.siblings[1] ?? ctx.siblings[0];
+
+      if (sib) {
+        out.push({
+          label: `和「${sib}」比，它差在哪一点`,
+          node: `≠ ${short(sib)}`,
+          insight: `反例不必来自远处。最像它的东西做不到的事，往往就是它的边界 —— 越像，越锋利。`,
+        });
+      }
+      if (ctx.branches[0] && ctx.depth > 0) {
+        out.push({
+          label: `它管不到「${ctx.branches[0]}」那一块`,
+          node: `不覆盖 ${short(ctx.branches[0])}`,
+          insight: '知道它不管什么，才知道什么时候该换工具。边界是说明书的第一页。',
+        });
+      }
+      out.push({
+        label: '把它推到极端，看什么时候崩',
+        node: '极端处崩塌',
+        insight: '量级放大十倍、时间拉长十年，很多「总是成立」的说法就露馅了。极端是免费的实验场。',
+      });
+      if (out.length < 2) {
+        out.push({
+          label: '找一个它不擅长的情况',
+          node: '有不擅长的',
+          insight: '任何有用的东西都有不擅长的地方。找不到，说明你还没真的用过它。',
+        });
+      }
+      return out.slice(0, 3);
+    },
+
+    association: (ctx) => {
+      if (ctx.branches.length) {
+        // 从哪个主枝开始牵线，按入口文字错开：不同主题看到的第一条不一样
+        const start = hash(String(ctx.text ?? '')) % ctx.branches.length;
+        const ring = [...ctx.branches.slice(start), ...ctx.branches.slice(0, start)];
+        return ring.slice(0, 3).map((branch) => ({
+          label: `它和「${branch}」有关`,
+          node: `→ ${short(branch)}`,
+          link: branch,
+          insight: `单点知识不成网。这条线是你以后能回来检索的入口 —— 忘了「${short(ctx.text)}」，就从「${branch}」走回来。`,
+        }));
+      }
+      // 只有一条主枝时，退回到枝内的横向连接（不画线，因为没有别的主枝可连）
+      const [o0, o1] = ctx.others;
+      const out = [];
+      if (o0) {
+        out.push({
+          label: `它和「${o0}」是一根绳上的`,
+          node: `连着 ${short(o0)}`,
+          insight: '同一张图里离得远的两个点，往往共用同一个前提。找到它，两个点一起收下。',
+        });
+      }
+      if (o1) {
+        out.push({
+          label: `它和「${o1}」互相牵制`,
+          node: `牵制 ${short(o1)}`,
+          insight: '互相牵制比并列更值得记：一边动，另一边必然跟着动 —— 这就是可以预测的地方。',
+        });
+      }
+      if (!out.length) {
+        out.push({
+          label: '先把这条枝内部串成一条链',
+          node: '枝内成链',
+          insight: '图还很单薄时，先纵向串起来。链有了，横向的连接才有地方长。',
+        });
+      }
+      return out;
+    },
+
+    transfer: (ctx) => {
+      // 四个通用落点，按节点文字错开起点 —— 不同主题不至于每次看到同样的三条
+      const pool = [
+        {
+          label: '做决定前，先看它在不在',
+          node: '决策检查项',
+          insight: `把概念变成一句提问，它才能被用。拍板前问一句「这件事里，「${short(ctx.text)}」在哪个位置」。`,
+        },
+        {
+          label: '讲给别人听，看他能不能复述',
+          node: '讲给人听',
+          insight: '讲不清楚通常是没想清楚，不是嘴笨。让对方复述，你立刻听出自己哪一步跳过了。',
+        },
+        {
+          label: '出问题时，用它反推是哪一环坏了',
+          node: '排错用',
+          insight: '会正向讲，还要会反向查。从结果倒着走一遍，你才算掌握每一环。',
+        },
+        {
+          label: '用一句话写下来，不靠图也能说',
+          node: '一句话版本',
+          insight: '图是脚手架，句子才是成品。能脱稿说成一句，它才真进了你的语言。',
+        },
+      ];
+      const start = hash(String(ctx.text ?? '')) % pool.length;
+      return [0, 1, 2].map((offset) => pool[(start + offset) % pool.length]);
+    },
+  },
+
+  /** 收束句：不依赖具体答案，只描述「你刚才做了什么」 */
+  closing: (ctx) =>
+    `「${ctx.text}」不再是一句印象：它有因果、有边界、也有一条能用的线。下次遇到它，你是「能推」，不是「记得」。`,
+
+  /** 图太空、连素材都没有时的兜底提示 */
+  emptyTip: '这张图还很单薄：先给它加两三个分支，深潜才有可拆的东西。',
 };

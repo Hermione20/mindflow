@@ -11,38 +11,35 @@
  */
 
 import { DiveSession, optionNodeText, trailIds } from '../core/dive.js';
-import { DIVE_SCRIPTS } from '../data/dive.js';
+import { buildDivePlan, diveCandidates } from '../core/divePlan.js';
+import { DIVE_COPY, LAYER_LADDER } from '../data/dive.js';
 import { PALETTE } from '../config.js';
 
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
-
-/** 五层阶梯各在做什么 —— 开场时讲清楚方法，用户才知道自己在走什么 */
-const LADDER = [
-  ['直觉', '先用一个熟悉的经验给它落地'],
-  ['机制', '拆开它：谁下令、谁执行、中间隔几步'],
-  ['边界', '找一个反例，看它什么时候不成立'],
-  ['关联', '和旁边的概念牵上手，知识才成网'],
-  ['迁移', '搬进你自己的场景，才算真的懂'],
-];
 
 export class DivePanel {
   constructor(app) {
     this.app = app;
     this.map = app.map;
-    this.script = DIVE_SCRIPTS[app.demoId] ?? null;
-    this.session = new DiveSession(this.script);
+    this.session = new DiveSession();
+    this.candidates = [];
     this.active = false;
     this.focusId = null;
     this.ghost = null;
     this.ghostKey = '';
+    this.freeOpen = false;
 
     this.el = document.getElementById('dive-root');
-    if (!this.el || !this.script) return;
+    if (!this.el) return;
     this.build();
   }
 
+  /**
+   * 深潜不再依赖任何主题脚本，有面板就能开。
+   * 图太空时不是「打不开」，而是开场卡换一句提示 —— 沉默的按钮最糟。
+   */
   get available() {
-    return !!this.el && !!this.script?.targets?.length;
+    return !!this.el;
   }
 
   /* ----------------------------------------------------------
@@ -103,6 +100,9 @@ export class DivePanel {
 
     this.session.reset();
     this.focusId = null;
+    this.freeOpen = false;
+    // 每次打开都重新挑一遍入口：图可能已经变了
+    this.candidates = diveCandidates(this.map, { selectedId: this.app.selectedId, limit: 5 });
     this.app.setDiveTrail([]);
     this.app.enterDive();
     this.render();
@@ -125,47 +125,76 @@ export class DivePanel {
   /* ----------------------------------------------------------
      状态流转
      ---------------------------------------------------------- */
-  begin(target) {
-    if (!target) return;
-    const branch = this.map.findBranch(target.branch);
-    if (!branch) return;
+  /** 从图上任意一个节点开始推演（主枝、叶子、甚至是自己刚加的节点都行） */
+  begin(input) {
+    const node = this.map.getNode(typeof input === 'string' ? input : input?.id);
+    if (!node) return;
+    const plan = buildDivePlan(this.map, node.id);
+    if (!plan) return;
 
-    // 同一个概念重新深潜：先把上一次的推演节点收走，保持图面干净
-    this.clearBranchDive(branch.id);
-    if (branch.collapsed) this.map.setCollapsed(branch.id, false);
+    // 同一个节点重新深潜：先把上一次的推演节点收走，保持图面干净
+    this.clearDiveUnder(node.id);
+    if (node.collapsed) {
+      this.map.setCollapsed(node.id, false);
+      this.app.sync();
+    }
 
-    this.focusId = branch.id;
-    this.session.begin(target);
+    this.focusId = node.id;
+    this.freeOpen = false;
+    this.session.begin(plan);
     this.render();
     this.applyFocus();
     this.updateTrail();
     this.frameFocus();
   }
 
+  /** 选一个现成的措辞 */
   chooseOption(optionIndex) {
     const s = this.session;
     if (s.phase !== 'ask' || s.reviewAt !== null) return;
-    const layer = s.layer;
-    const option = layer?.options?.[optionIndex];
+    const option = s.layer?.options?.[optionIndex];
+    if (!option) return;
+    this.commitAnswer(optionIndex, optionNodeText(option), option);
+  }
+
+  /** 自己写一句：用户的话直接成为节点，洞察只讲「这么做为什么有用」 */
+  commitFreeText(text) {
+    const s = this.session;
+    const value = String(text ?? '').trim();
+    if (!value || s.phase !== 'ask' || s.reviewAt !== null) return;
+    this.freeOpen = false;
+    this.commitAnswer(s.layer?.options.length ?? 0, value, {
+      label: value,
+      insight: DIVE_COPY.freeText.insight,
+    });
+  }
+
+  /**
+   * 作答的公共收尾：长出节点 → 记进状态机 → 标记选择 → 给出洞察 → 重新取景。
+   * 现成措辞和「自己写一句」走同一条路，行为才一致。
+   */
+  commitAnswer(optionIndex, nodeText, snapshot) {
+    const s = this.session;
     const parent = this.map.getNode(this.focusId);
-    if (!option || !parent) return;
+    if (!parent) return;
 
     this.clearGhost();
 
-    const node = this.app.diveDerive(
-      parent.id,
-      optionNodeText(option),
-      s.step + 1,
-      layer.label
-    );
+    const node = this.app.diveDerive(parent.id, nodeText, s.step + 1, s.layer.label);
     if (!node) return;
-    s.answer(optionIndex, node.id);
+    s.answer(optionIndex, node.id, snapshot);
 
     // 关联层：真的在图上向另一条主枝牵一条虚线（不写字，弧线本身就是话）
-    if (option.link) this.app.diveAssociate(node.id, option.link, '');
+    if (snapshot?.link) this.app.diveAssociate(node.id, snapshot.link, '');
 
     this.paintChoice(optionIndex, true);
-    this.insertInsight(option, true);
+    this.insertInsight(snapshot, true);
+    // 自己写的那一句，就长在选择本身上 —— 别让按钮还写着「自己写一句」
+    if (optionIndex >= s.layer.options.length) {
+      const text = this.body.querySelector('.dive-option--free .dive-option__text');
+      if (text) text.textContent = nodeText;
+      this.closeFreeField();
+    }
     this.panel.dataset.phase = s.phase;
     this.renderFoot();
     this.renderRail();
@@ -212,15 +241,17 @@ export class DivePanel {
   toIntro() {
     this.session.reset();
     this.focusId = null;
+    this.freeOpen = false;
+    this.candidates = diveCandidates(this.map, { selectedId: this.app.selectedId, limit: 5 });
     this.app.setDiveTrail([]);
     this.render();
     this.applyFocus();
     this.frameIntro();
   }
 
-  /** 清掉某条主枝下已有的推演节点：同一概念重新深潜时先归零 */
-  clearBranchDive(branchId) {
-    const doomed = this.map.getChildren(branchId).filter((node) => node.dive);
+  /** 清掉某个节点下挂着的推演节点：同一个入口重新深潜时先归零 */
+  clearDiveUnder(nodeId) {
+    const doomed = this.map.getChildren(nodeId).filter((node) => node.dive);
     for (const node of doomed) this.app.diveUndoNode(node.id);
   }
 
@@ -275,7 +306,7 @@ export class DivePanel {
   renderRail() {
     const s = this.session;
     if (!s.target) {
-      this.rail.innerHTML = '<span class="dive-rail__idle">选择一个入口 · 共 5 层推演</span>';
+      this.rail.innerHTML = `<span class="dive-rail__idle">${DIVE_COPY.railIdle}</span>`;
       return;
     }
     this.rail.innerHTML = s.layers
@@ -297,32 +328,34 @@ export class DivePanel {
   }
 
   renderIntro() {
-    const s = this.session;
+    const list = this.candidates;
     this.body.innerHTML = `
-      <p class="dive-lead">${s.script.lead}</p>
-      <div class="dive-targets">
-        ${s.targets
-          .map(
-            (target) => `
-          <button class="dive-target" data-action="target" data-id="${target.id}">
-            <span class="dive-target__label">${target.label}</span>
-            <span class="dive-target__hook">${target.hook}</span>
-            <i class="dive-target__go" aria-hidden="true"></i>
-          </button>`
-          )
-          .join('')}
-      </div>
-      <ul class="dive-ladder">
-        ${LADDER.map(
-          ([label, desc], index) => `
-          <li class="dive-ladder__item">
-            <span class="dive-ladder__no">${CIRCLED[index]}</span>
-            <span class="dive-ladder__label">${label}</span>
-            <span class="dive-ladder__desc">${desc}</span>
-          </li>`
+      <p class="dive-lead">${DIVE_COPY.lead}</p>
+      ${
+        list.length
+          ? `<div class="dive-targets">
+              ${list
+                .map(
+                  (target) => `
+              <button class="dive-target" data-action="target" data-id="${target.id}">
+                <span class="dive-target__label">${target.label}</span>
+                <span class="dive-target__hook">${target.note}</span>
+                <i class="dive-target__go" aria-hidden="true"></i>
+              </button>`
+                )
+                .join('')}
+            </div>`
+          : `<p class="dive-empty">${DIVE_COPY.emptyTip}</p>`
+      }
+      <div class="dive-ladder">
+        ${LAYER_LADDER.map(
+          (layer, index) => `
+          <span class="dive-ladder__pill" title="${layer.intent}">
+            <i>${CIRCLED[index]}</i>${layer.label}
+          </span>`
         ).join('')}
-      </ul>
-      <p class="dive-note">悬停可以在地图上先看看这条枝；选它，就进入五层推演。</p>
+      </div>
+      <p class="dive-ladder__hint">五层递进：先给直觉一个比方，再拆出因果，再找反例校准边界，再横向连线，最后落到你自己的场景。</p>
     `;
   }
 
@@ -352,14 +385,65 @@ export class DivePanel {
           </button>`
           )
           .join('')}
+        <div class="dive-free">
+          <button class="dive-option dive-option--free" data-action="free"
+                  data-i="${layer.options.length}" ${reviewing ? 'disabled' : ''}>
+            <i class="dive-option__key">✎</i>
+            <span class="dive-option__text">${DIVE_COPY.freeText.label}</span>
+            <i class="dive-option__check" aria-hidden="true"></i>
+          </button>
+          <div class="dive-free__field" hidden>
+            <input class="dive-free__input" type="text" maxlength="26"
+                   placeholder="${DIVE_COPY.freeText.placeholder}" />
+            <span class="dive-free__hint">Enter 确认 · Esc 收起</span>
+          </div>
+        </div>
       </div>
       <div class="dive-insight-slot"></div>
       ${reviewing ? '<p class="dive-review-note">正在回看第 ' + (index + 1) + ' 层 —— 这一步已经长在图上。</p>' : ''}
     `;
 
+    this.body
+      .querySelector('.dive-free__input')
+      ?.addEventListener('keydown', (event) => this.onFreeKey(event));
+
     if (answer) {
       this.paintChoice(answer.optionIndex, false);
-      this.insertInsight(layer.options[answer.optionIndex], false);
+      this.insertInsight({ insight: answer.insight }, false);
+      // 自己写的那一句，选完后按钮上就显示原话，回看时也认得出来
+      if (answer.optionIndex >= layer.options.length) {
+        const text = this.body.querySelector('.dive-option--free .dive-option__text');
+        if (text) text.textContent = answer.label;
+      }
+    }
+  }
+
+  /** 打开 / 收起「自己写一句」的输入框 */
+  openFreeField(value = '') {
+    const field = this.body.querySelector('.dive-free__field');
+    const input = this.body.querySelector('.dive-free__input');
+    if (!field || !input) return;
+    field.hidden = false;
+    input.value = value;
+    this.freeOpen = true;
+    requestAnimationFrame(() => input.focus());
+  }
+
+  closeFreeField() {
+    const field = this.body.querySelector('.dive-free__field');
+    if (field) field.hidden = true;
+    this.freeOpen = false;
+  }
+
+  onFreeKey(event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.commitFreeText(event.target.value);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeFreeField();
     }
   }
 
@@ -477,12 +561,8 @@ export class DivePanel {
   applyFocus() {
     if (!this.active) return;
     if (this.session.phase === 'intro') {
-      const root = this.map.getNode(this.map.rootId);
-      if (!root) return;
-      this.app.diveFocus({
-        focusId: root.id,
-        keep: new Set([root.id, ...this.map.getChildren(root.id).map((n) => n.id)]),
-      });
+      // 开场不压暗任何节点：入口可以是图上任意一个，压暗了就点不到
+      this.app.diveFocus(null);
       return;
     }
     const focusId = this.focusId;
@@ -510,10 +590,7 @@ export class DivePanel {
     const root = this.map.getNode(this.map.rootId);
     if (!root) return;
     const branches = this.map.getChildren(root.id).map((n) => n.id);
-    this.app.diveFocus({
-      focusId: root.id,
-      keep: new Set([root.id, ...branches]),
-    });
+    this.app.diveFocus(null);
     this.app.frameNodes(branches.length ? branches : [root.id], this.region());
   }
 
@@ -575,15 +652,15 @@ export class DivePanel {
     }
     if (this.session.phase !== 'intro') return;
     const target = event.target.closest?.('.dive-target');
-    if (target) {
-      const data = this.session.targets.find((t) => t.id === target.dataset.id);
-      const branch = data ? this.map.findBranch(data.branch) : null;
-      if (!branch) return;
-      this.app.diveFocus({ focusId: branch.id, keep: this.keepIds(branch.id) });
-      this.app.frameNodes(
-        [branch.id, ...this.map.getChildren(branch.id).map((n) => n.id)],
-        this.region()
-      );    }
+    if (!target) return;
+    // 入口现在是图上任意一个节点，悬停即用镜头把它周围框进来
+    const node = this.map.getNode(target.dataset.id);
+    if (!node) return;
+    this.app.diveFocus({ focusId: node.id, keep: this.keepIds(node.id) });
+    this.app.frameNodes(
+      [node.id, ...this.map.getChildren(node.id).map((n) => n.id)],
+      this.region()
+    );
   }
 
   onPointerOut(event) {
@@ -601,9 +678,9 @@ export class DivePanel {
     const action = el.dataset.action;
 
     if (action === 'close') this.close();
-    else if (action === 'target') {
-      this.begin(this.session.targets.find((t) => t.id === el.dataset.id));
-    } else if (action === 'option') this.chooseOption(Number(el.dataset.i));
+    else if (action === 'target') this.begin(el.dataset.id);
+    else if (action === 'free') this.openFreeField();
+    else if (action === 'option') this.chooseOption(Number(el.dataset.i));
     else if (action === 'next') this.advance();
     else if (action === 'undo') this.undo();
     else if (action === 'review') this.review(Number(el.dataset.step));
@@ -615,8 +692,10 @@ export class DivePanel {
 
   onKey(event) {
     if (!this.active) return;
-    // 正在编辑节点文字时，数字键属于内容而不是选项
-    if (document.activeElement?.contentEditable === 'true') return;
+    const active = document.activeElement;
+    // 正在编辑节点文字、或在「自己写一句」的输入框里，键盘属于输入而不是选项
+    if (active?.contentEditable === 'true') return;
+    if (active && this.panel.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName)) return;
     const phase = this.session.phase;
 
     if (event.key === 'Escape') {

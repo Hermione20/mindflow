@@ -214,61 +214,62 @@ body.on-light-bg .dive-panel {
 }
 
 .dive-lead {
-  margin: 0 0 16px;
+  margin: 0 0 13px;
   font-size: 13.5px;
   line-height: 1.75;
   color: var(--dive-ink-soft);
 }
 .dive-note {
-  margin: 14px 0 0;
+  margin: 10px 0 0;
   font-size: 11px;
   line-height: 1.7;
   color: var(--dive-ink-dim);
 }
 
-/* 方法说明：五层阶梯各自在做什么，填满开场卡的下半部分 */
+/* 方法说明：五层阶梯压成一排小胶囊 —— 方法要一眼看全，不该占满半屏 */
 .dive-ladder {
-  list-style: none;
-  margin: 20px 0 0;
-  padding: 16px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 14px 0 0;
   border-top: 1px solid var(--dive-line);
-  display: grid;
-  gap: 11px;
 }
-.dive-ladder__item {
-  display: grid;
-  grid-template-columns: 16px 40px 1fr;
-  align-items: baseline;
-  gap: 9px;
+.dive-ladder__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px 4px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--dive-line);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--dive-ink-soft);
 }
-.dive-ladder__no {
-  font-size: 11px;
+.dive-ladder__pill i {
+  font-style: normal;
+  font-size: 9.5px;
   color: var(--dive-warm-soft);
 }
-.dive-ladder__label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--dive-ink);
-  letter-spacing: 0.06em;
-}
-.dive-ladder__desc {
+.dive-ladder__hint {
+  margin: 9px 0 0;
   font-size: 11px;
-  line-height: 1.6;
+  line-height: 1.7;
   color: var(--dive-ink-dim);
 }
 
 /* 入口卡：一个主题一行，悬停即在地图上预览这条枝 */
 .dive-targets {
   display: grid;
-  gap: 8px;
+  gap: 7px;
 }
 .dive-target {
   display: grid;
   grid-template-columns: 1fr 18px;
   grid-template-areas: "label go" "hook go";
   align-items: center;
-  gap: 3px 10px;
-  padding: 13px 14px;
+  gap: 2px 10px;
+  padding: 10px 13px;
   border-radius: 14px;
   border: 1px solid var(--dive-line);
   background: var(--dive-card);
@@ -283,15 +284,15 @@ body.on-light-bg .dive-panel {
 }
 .dive-target__label {
   grid-area: label;
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--dive-ink);
   letter-spacing: 0.01em;
 }
 .dive-target__hook {
   grid-area: hook;
-  font-size: 11.5px;
-  line-height: 1.55;
+  font-size: 11px;
+  line-height: 1.5;
   color: var(--dive-ink-soft);
 }
 .dive-target__go {
@@ -458,6 +459,66 @@ body.on-light-bg .dive-panel {
   animation: dive-pop 0.52s var(--ease-spring);
 }
 
+/* 「自己写一句」：给图上的素材不够用的那一层留的出口，用虚线表示「这里由你填」 */
+.dive-option--free {
+  border-style: dashed;
+  background: transparent;
+  color: var(--dive-ink-soft);
+}
+.dive-option--free .dive-option__key {
+  background: transparent;
+  border: 1px solid var(--dive-line);
+  color: var(--dive-ink-soft);
+}
+.dive-option--free:hover:not(:disabled) {
+  border-color: rgba(var(--dive-warm-rgb), 0.42);
+  color: var(--dive-ink);
+}
+.dive-option--free.is-chosen {
+  border-style: solid;
+}
+.dive-free__field {
+  margin-top: 8px;
+  padding: 10px 12px 8px;
+  border-radius: 13px;
+  background: rgba(var(--dive-warm-rgb), 0.06);
+  border: 1px solid rgba(var(--dive-warm-rgb), 0.26);
+  animation: dive-rise 0.3s var(--ease-smooth) both;
+}
+.dive-free__field[hidden] {
+  display: none;
+}
+.dive-free__input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--dive-ink);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.5;
+  outline: none;
+  caret-color: var(--dive-warm);
+}
+.dive-free__input::placeholder {
+  color: var(--dive-ink-dim);
+}
+.dive-free__hint {
+  display: block;
+  margin-top: 5px;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--dive-ink-dim);
+}
+.dive-empty {
+  margin: 0 0 16px;
+  padding: 14px;
+  border-radius: 13px;
+  border: 1px dashed var(--dive-line);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--dive-ink-soft);
+}
+
 /* 洞察：选完之后那句「啊，原来如此」 */
 .dive-insight {
   position: relative;
@@ -509,7 +570,7 @@ body.on-light-bg .dive-panel {
   color: var(--dive-warm-soft);
 }
 .dive-finish__title {
-  margin: 9px 0 8px;
+  margin: 8px 0 7px;
   font-size: 19px;
   line-height: 1.5;
   font-weight: 650;
@@ -524,7 +585,7 @@ body.on-light-bg .dive-panel {
 .dive-path {
   list-style: none;
   /* 五行路径要在一屏里读完，纵向节奏比留白更紧要 */
-  margin: 14px 0 0;
+  margin: 12px 0 0;
   padding: 0;
   position: relative;
 }
@@ -545,7 +606,7 @@ body.on-light-bg .dive-panel {
   display: grid;
   grid-template-columns: 18px 1fr;
   gap: 10px;
-  padding: 5px 0;
+  padding: 4px 0;
   position: relative;
 }
 .dive-path__no {
@@ -776,11 +837,6 @@ body.is-diving .toolbar {
 }
 body.is-diving .toolbar:hover {
   opacity: 1;
-}
-body.is-diving .hints {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.45s ease;
 }
 /* 工具栏退后了，但「深潜」这个开关必须还能认出来 */
 body.is-diving .tool-btn--dive.is-active,

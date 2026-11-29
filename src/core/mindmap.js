@@ -49,6 +49,21 @@ export class MindMap {
     return this.getChildren(root.id).find((node) => node.text === text) ?? null;
   }
 
+  /** 整张图最深到第几层（根 = 0）。层级收起按它决定上限 */
+  maxDepth() {
+    let max = 0;
+    for (const node of this.nodes.values()) max = Math.max(max, node.depth);
+    return max;
+  }
+
+  /**
+   * 可见的节点层级数（根算 1 层）：1 = 只有根，maxDepth+1 = 全部展开。
+   * 与 maxDepth() 一起构成「收起至任意层级」的两个端点。
+   */
+  get maxLevel() {
+    return this.maxDepth() + 1;
+  }
+
   /** 子树叶子数；已收起的节点整体算 1 个叶子，布局据此收窄扇区 */
   countLeaves(node) {
     const kids = this.getChildren(node.id);

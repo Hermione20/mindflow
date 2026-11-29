@@ -104,6 +104,8 @@ class App {
     for (const node of this.map.nodes.values()) {
       this.interactions.bindNode(node);
     }
+    // 加了 / 删了节点，图的层数就变了：层级按钮得跟着重新算
+    this.renderLevelPresets();
   }
 
   /* ----------------------------------------------------------
@@ -117,6 +119,8 @@ class App {
     const node = this.map.getNode(id);
     if (!node) return;
     this.effects.ripple(node.x, node.y, PALETTE[node.accentIndex % PALETTE.length].rgb);
+    // 深潜开场时，点图上任意一个节点就等于「选它作入口」
+    if (this.dive?.active && this.dive.session.phase === 'intro') this.dive.begin(id);
   }
 
   addChild(parentId) {
@@ -335,15 +339,55 @@ class App {
     if (label) label.textContent = anyExpanded ? '收起分支' : '展开分支';
     document.getElementById('btn-collapse')?.classList.toggle('is-active', !anyExpanded);
 
-    const visibleLevels = this.currentVisibleLevels();
-    for (const level of [1, 2, 3]) {
-      document.getElementById(`btn-level-${level}`)?.classList.toggle('is-active', visibleLevels === level);
+    this.renderLevelPresets();
+  }
+
+  /**
+   * 层级收起：按当前脑图的真实层数生成按钮，从「仅根」到「全部」任意一层都能停在。
+   * 图变深 / 变浅时按钮数量跟着变（maxLevel 变了才重建 DOM）。
+   */
+  renderLevelPresets() {
+    const host = document.getElementById('level-presets');
+    if (!host) return;
+    const maxLevel = this.map.maxLevel;
+    const active = this.currentVisibleLevels();
+
+    if (host.dataset.max !== String(maxLevel)) {
+      host.dataset.max = String(maxLevel);
+      host.innerHTML = Array.from({ length: maxLevel }, (_, index) => {
+        const level = index + 1;
+        const label = level === 1 ? '仅根' : level === maxLevel ? '全部' : `${level} 级`;
+        const title =
+          level === 1 ? '只留根节点' : level === maxLevel ? `全部展开（共 ${maxLevel} 级）` : `显示到第 ${level} 级`;
+        return `<button class="level-preset" data-level="${level}" title="${title}">${label}</button>`;
+      }).join('');
+      host.querySelectorAll('.level-preset').forEach((btn) => {
+        btn.addEventListener('click', () => this.setVisibleLevels(Number(btn.dataset.level)));
+      });
+    }
+
+    host.querySelectorAll('.level-preset').forEach((btn) => {
+      btn.classList.toggle('is-active', Number(btn.dataset.level) === active);
+    });
+
+    const tip = document.getElementById('level-tip');
+    if (tip) {
+      const total = this.map.nodes.size;
+      const visible = [...this.map.nodes.values()].filter((n) => this.map.isVisible(n.id)).length;
+      const state =
+        active === 0
+          ? '自定义（有单独收起的枝）'
+          : active === maxLevel
+            ? '全部'
+            : `第 ${active} 级`;
+      tip.textContent = `图上共 ${maxLevel} 级 · 当前显示 ${state} · 可见 ${visible} / ${total} 个节点`;
     }
   }
 
   /** 推算当前「完整可见」的层数，用于层级按钮高亮 */
   currentVisibleLevels() {
-    for (let level = 1; level <= 4; level += 1) {
+    const maxLevel = this.map.maxLevel;
+    for (let level = 1; level <= maxLevel; level += 1) {
       const fits = [...this.map.nodes.values()].every((n) => {
         const hasKids = this.map.getChildren(n.id).length > 0;
         if (!hasKids) return true;
@@ -425,11 +469,6 @@ class App {
       document.getElementById('help-overlay').hidden = true;
     });
     on('btn-settings-close', 'click', () => { panel.hidden = true; });
-
-    // 层级收起：1 = 仅根节点，2 = 根 + 主枝，3 = 全部展开
-    for (const level of [1, 2, 3]) {
-      on(`btn-level-${level}`, 'click', () => this.setVisibleLevels(level));
-    }
 
     // 连接线
     on('set-links', 'change', (event) => {

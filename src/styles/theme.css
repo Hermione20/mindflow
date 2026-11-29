@@ -439,27 +439,6 @@ button {
   background: var(--glass-stroke-soft);
 }
 
-/* ------------------------------------------------------------
-   操作提示
-   ------------------------------------------------------------ */
-.hints {
-  position: fixed;
-  z-index: 9;
-  left: 24px;
-  bottom: 26px;
-  padding: 12px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  border-radius: 16px;
-  font-size: 11px;
-  color: var(--text-muted);
-}
-.hints span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 kbd {
   font-family: inherit;
   font-size: 10px;
@@ -731,12 +710,10 @@ body.on-light-bg .style-apply-all {
 .demo-presets,
 .level-presets {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  /* 按钮数量随脑图层数变化，用 auto-fit 让每一层都排得下 */
+  grid-template-columns: repeat(auto-fit, minmax(50px, 1fr));
   gap: 7px;
-  margin-bottom: 14px;
-}
-.level-presets {
-  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 12px;
 }
 .bg-preset,
 .demo-preset,
@@ -844,7 +821,6 @@ body.on-light-bg .settings-row,
 body.on-light-bg .settings-row__label b,
 body.on-light-bg .status-pill,
 body.on-light-bg .tool-btn,
-body.on-light-bg .hints,
 body.on-light-bg .help-card h2,
 body.on-light-bg .help-card ul,
 body.on-light-bg .help-card li b,
@@ -905,9 +881,6 @@ body.on-light-bg .switch {
    响应式
    ------------------------------------------------------------ */
 @media (max-width: 860px) {
-  .hints {
-    display: none;
-  }
   .toolbar {
     bottom: 16px;
     max-width: calc(100vw - 24px);

@@ -96,7 +96,7 @@
           <span id="btn-collapse-label">收起分支</span>
         </button>
         <span class="toolbar__divider"></span>
-        <button id="btn-dive" class="tool-btn tool-btn--dive" title="深潜：从一个主题五步推导理解 (D)">
+        <button id="btn-dive" class="tool-btn tool-btn--dive" title="深潜：把任意一个节点五步推到讲得清 (D)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.6" r="2" fill="currentColor" stroke="none"/><path d="M6.8 9.2a6.2 6.2 0 0 0 10.4 0"/><path d="M3.8 12.6a10.4 10.4 0 0 0 16.4 0"/></svg>
           <span>深潜</span>
         </button>
@@ -104,18 +104,6 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>
           <span>导出</span>
         </button>
-      </div>
-
-      <!-- 操作提示 -->
-      <div class="hints glass-panel">
-        <span><kbd>单击节点</kbd> 聚焦/复原</span>
-        <span><kbd>拖拽节点</kbd> 弹性移动</span>
-        <span><kbd>双击空白处</kbd> 新增分支</span>
-        <span><kbd>双击文字</kbd> 编辑内容</span>
-        <span><kbd>节点角标</kbd> 收起子树</span>
-        <span><kbd>D</kbd> 深潜推演</span>
-        <span><kbd>滚轮</kbd> 缩放</span>
-        <span><kbd>拖动画布</kbd> 平移</span>
       </div>
 
       <!-- 深潜推演面板（内容由 src/ui/dive.js 构建） -->
@@ -139,12 +127,9 @@
 
         <section class="settings-section">
           <div class="settings-section__title">层级收起</div>
-          <div class="level-presets">
-            <button id="btn-level-1" class="level-preset">仅根节点</button>
-            <button id="btn-level-2" class="level-preset">根 + 主枝</button>
-            <button id="btn-level-3" class="level-preset is-active">全部展开</button>
-          </div>
-          <p class="settings-tip">点节点右上角标可单独收起它下面的所有层级；快捷键 C 收起全部、Shift + C 收起选中子树。</p>
+          <!-- 层数按当前脑图实时推算，能收到任意一层（由 main.js 生成） -->
+          <div class="level-presets" id="level-presets"></div>
+          <p class="settings-tip" id="level-tip">点节点右上角标可单独收起它下面的所有层级；快捷键 C 收起全部、Shift + C 收起选中子树。</p>
         </section>
 
         <section class="settings-section">
@@ -265,7 +250,7 @@
             <li><b>拖拽空白处</b>：平移画布；<b>滚轮</b>：以鼠标为中心缩放</li>
             <li><b>点节点右上角标</b>：收起 / 展开它下面的所有层级（多级收起）</li>
             <li><b>C / Shift + C</b>：收起全部主枝 / 收起当前选中的子树</li>
-            <li><b>D</b>：进入「深潜」—— 选一个主题，用五层提问（直觉 / 机制 / 边界 / 关联 / 迁移）一步步推导，每答一层图上就长出一个节点</li>
+            <li><b>D</b>：进入「深潜」—— 图上任意一个节点都能当入口，用五层提问（直觉 / 机制 / 边界 / 关联 / 迁移）一步步推导，每答一层图上就长出一个节点</li>
             <li><b>Enter / Delete / L / F / H</b>：新增 / 删除 / 整理 / 归位 / 显示隐藏连线</li>
           </ul>
           <p class="help-card__note">灵感提示：从一个核心概念出发，连续双击快速发散，让想法像液体一样流动。</p>
