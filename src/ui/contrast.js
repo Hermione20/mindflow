@@ -17,6 +17,11 @@ import { PALETTE } from '../config.js';
 const LIGHT_TINT = { rgb: [239, 245, 242], lum: 0.868 };
 const DARK_TINT = { rgb: [37, 65, 74], lum: 0.048 };
 
+// 白字灰蒙板：中性冷灰。背景亮时用深灰、背景暗时用浅灰，
+// 只把照片压成一层"灰玻璃"，不改变照片本身的清晰度。
+const VEIL_LIGHT = { rgb: [158, 166, 176] };
+const VEIL_DARK = { rgb: [64, 70, 78] };
+
 const MIN_ALPHA = 0.02; // 常态近乎全透明，让背景清晰可见
 const MAX_ALPHA = 0.9;
 const TARGET_RATIO = 4.5; // WCAG AA 正文标准
@@ -135,6 +140,40 @@ function optimizeSurface({ backdropRgb, hue, accentHue, accentHex, style, focuse
       textOverride: '#202929',
       strategy: 'solid-ink',
       ratio: 14,
+    };
+  }
+
+  // 常态材质：白字 + 中性灰蒙板（对齐 StyleKit liquid-glass showcase）
+  // 照片保持原始清晰度，只覆一层灰；灰的深浅跟着背景亮度走，
+  // 背景越亮蒙板越深，让白字始终"浮"在灰玻璃上，而不是被雪地吃掉。
+  if (textMode === 'white') {
+    const backdropLum = relativeLuminance(...backdropRgb);
+    const useDarkVeil = backdropLum > 0.18;
+    const veil = useDarkVeil ? VEIL_DARK : VEIL_LIGHT;
+    const veilLum = relativeLuminance(...veil.rgb);
+
+    let alpha = 0.12;
+    for (; alpha < 0.44; alpha += 0.02) {
+      const effective = backdropLum * (1 - alpha) + veilLum * alpha;
+      if (contrastRatio(effective, 1) >= TARGET_RATIO) break;
+    }
+    alpha = Math.min(0.44, alpha);
+    const effectiveLum = backdropLum * (1 - alpha) + veilLum * alpha;
+    const ratio = contrastRatio(effectiveLum, 1);
+
+    return {
+      tint: veil,
+      alpha: Math.round(alpha * 50) / 50,
+      text: {
+        hex: '#ffffff',
+        rgb: [255, 255, 255],
+        ratio,
+        strategy: useDarkVeil ? 'white-veil-dark' : 'white-veil-light',
+        // 白字的通透感来自"细描边 + 柔和暗影"，而不是把整块面板做实
+        shadow: '0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 16px rgba(0, 0, 0, 0.32)',
+      },
+      strategy: useDarkVeil ? 'white-veil-dark' : 'white-veil-light',
+      ratio,
     };
   }
 

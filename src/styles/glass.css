@@ -29,7 +29,7 @@
   /* 折射层雾感强度：0 = 完全通透，1 = 全量玻璃雾。
      常态即取低值，且悬停 / 选中 / 聚焦都不再回升——
      保证背景在节点内外始终一样清晰，交互反馈只交给高光与描边。 */
-  --node-veil: 0.12;
+  --node-veil: 0.05;
 }
 /* 拖拽手柄时即时跟手，避免 transform 过渡造成拖拽滞后 */
 .node.is-resizing .node__body {
@@ -143,17 +143,13 @@ body.is-interacting .node__refraction {
   inset: 0;
   border-radius: var(--node-radius, var(--radius-cards));
   overflow: hidden;
-  /* 着色由对比度算法动态注入；tintStrength 让每个节点可自定义浓度 */
+  /* 中性灰蒙板：只加一层薄薄的灰，不掺白雾，照片保持原始清晰
+     着色由对比度算法注入（灰的明暗随背景亮度自适应） */
   background:
-    radial-gradient(
-      130% 120% at 10% 0%,
-      rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1) + 0.03)),
-      transparent 46%
-    ),
     linear-gradient(
-      145deg,
-      rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1))),
-      rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1) * 0.45))
+      152deg,
+      rgba(var(--node-tint-rgb, 150, 158, 168), calc(var(--node-tint-alpha, 0.12) * var(--node-tint-strength, 1) * 1.12)),
+      rgba(var(--node-tint-rgb, 150, 158, 168), calc(var(--node-tint-alpha, 0.12) * var(--node-tint-strength, 1) * 0.8))
     );
   /* 背景优先：默认不做任何模糊与调色，框内即原始像素；
      只有玩家把 frost 调高时才启用柔雾（柔雾预设） */
@@ -185,21 +181,17 @@ body.is-interacting .node__refraction {
   pointer-events: none;
 }
 .node--root .node__surface {
+  /* 根节点同样保持背景清晰，只把灰蒙板略微加深一档来区分层级 */
   background:
-    radial-gradient(
-      130% 120% at 12% 0%,
-      rgba(var(--node-tint-rgb, 239, 245, 242), calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1) + 0.08)),
-      transparent 48%
-    ),
     linear-gradient(
-      145deg,
-      rgba(var(--node-tint-rgb, 239, 245, 242), calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1))),
-      rgba(37, 65, 74, calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1) * 0.5))
+      152deg,
+      rgba(var(--node-tint-rgb, 150, 158, 168), calc(var(--node-tint-alpha, 0.12) * var(--node-tint-strength, 1) * 1.2)),
+      rgba(var(--node-tint-rgb, 150, 158, 168), calc(var(--node-tint-alpha, 0.12) * var(--node-tint-strength, 1) * 0.9))
     );
-  border-color: rgba(255, 255, 255, 0.38);
+  border-color: rgba(255, 255, 255, 0.32);
   box-shadow:
     0 16px 40px rgba(19, 37, 41, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 .node:hover .node__surface,
 .node.is-selected .node__surface {
@@ -240,7 +232,7 @@ body.is-interacting .node__refraction {
   transform: scale(calc(1 + var(--node-refraction, 0.6) * 0.03));
   /* refraction 参数控制折射层强度；--node-veil 把它压到「长按时的通透度」，
      雾感几乎为零，只留位移折射与边缘折光 */
-  opacity: calc(var(--node-refraction, 0.6) * 0.9 * var(--node-veil, 0.12));
+  opacity: calc(var(--node-refraction, 0.6) * 0.9 * var(--node-veil, 0.05));
   /* 裁掉 SVG 滤镜区域的矩形边界，只保留圆角内的折射 */
   clip-path: inset(0 round var(--node-radius, var(--radius-cards)));
   /* spread 参数控制边缘带宽度：中心始终平坦 */
@@ -261,7 +253,7 @@ body.is-interacting .node__refraction {
 .node:hover .node__refraction,
 .node.is-selected .node__refraction,
 .node.is-focused .node__refraction {
-  opacity: calc((var(--node-refraction, 0.6) * 0.9 + 0.1) * var(--node-veil, 0.12));
+  opacity: calc((var(--node-refraction, 0.6) * 0.9 + 0.1) * var(--node-veil, 0.05));
   transform: scale(calc(1 + var(--node-refraction, 0.6) * 0.03 + 0.012));
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

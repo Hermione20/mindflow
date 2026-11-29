@@ -13,7 +13,7 @@ import './styles/motion.css';
 import { MindMap } from './core/mindmap.js';
 import { STYLE_PRESETS } from './config.js';
 import { Camera, stepNode } from './core/physics.js';
-import { PHYSICS, PALETTE } from './config.js';
+import { PHYSICS, PALETTE, DEFAULT_BACKGROUND } from './config.js';
 import { NodeView } from './ui/nodeView.js';
 import { LinkLayer } from './ui/linkLayer.js';
 import { Effects } from './ui/effects.js';
@@ -50,6 +50,9 @@ class App {
         this.contrast.update(innerWidth, innerHeight);
       },
     });
+
+    // 默认背景：冰川湖。预加载完成后淡入，并触发一次对比度自适应
+    this.background.apply(DEFAULT_BACKGROUND.src, DEFAULT_BACKGROUND.opacity);
 
     this.interactions = new Interactions({
       map: this.map,
@@ -387,7 +390,7 @@ class App {
       if (el) el.textContent = value;
     }
     const textMode = document.getElementById('ns-text-mode');
-    if (textMode) textMode.value = s.textMode ?? 'auto';
+    if (textMode) textMode.value = s.textMode ?? 'white';
     this.markActivePreset();
   }
 

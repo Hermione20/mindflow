@@ -3,6 +3,12 @@
  * 想改变“手感”和配色，优先改这里。
  */
 
+/** 默认背景：冰川湖（本地 WebP，首屏预加载后淡入） */
+export const DEFAULT_BACKGROUND = {
+  src: '/bg/glacier.webp',
+  opacity: 0.55,
+};
+
 /** 分支配色：hex 用于渐变 / 文字，rgb 用于 rgba() 透明度组合 */
 export const PALETTE = [
   { name: 'violet', hex: '#7C5CFF', rgb: '124, 92, 255' },
@@ -27,26 +33,26 @@ export const DEFAULT_NODE_STYLE = {
   frost: 0,           // 默认不模糊，节点内背景保持原始清晰度
   spread: 45,
   tintStrength: 1,   // 着色浓度倍率（算法结果的缩放）
-  textMode: 'auto',  // auto / light / dark / accent
+  textMode: 'white', // white / auto / light / dark / accent
 };
 
 /** 四种表面质感预设，对应 StyleKit showcase 的四种 finish */
 export const STYLE_PRESETS = {
   clear: {
     label: '清透玻璃',
-    style: { appearance: 'clear', radius: 24, light: 65, refraction: 62, depth: 40, dispersion: 0, frost: 0, spread: 52, tintStrength: 0.7, textMode: 'auto' },
+    style: { appearance: 'clear', radius: 24, light: 65, refraction: 62, depth: 40, dispersion: 0, frost: 0, spread: 52, tintStrength: 0.7, textMode: 'white' },
   },
   frost: {
     label: '柔雾玻璃',
-    style: { appearance: 'frost', radius: 24, light: 60, refraction: 30, depth: 45, dispersion: 0, frost: 14, spread: 55, tintStrength: 1.2, textMode: 'auto' },
+    style: { appearance: 'frost', radius: 24, light: 60, refraction: 30, depth: 45, dispersion: 0, frost: 14, spread: 55, tintStrength: 1.2, textMode: 'white' },
   },
   dispersion: {
     label: '色散边缘',
-    style: { appearance: 'clear', radius: 28, light: 72, refraction: 62, depth: 55, dispersion: 45, frost: 0, spread: 48, tintStrength: 0.7, textMode: 'auto' },
+    style: { appearance: 'clear', radius: 28, light: 72, refraction: 62, depth: 55, dispersion: 45, frost: 0, spread: 48, tintStrength: 0.7, textMode: 'white' },
   },
   capsule: {
     label: '柔性胶囊',
-    style: { appearance: 'tinted', radius: 999, light: 58, refraction: 45, depth: 50, dispersion: 0, frost: 6, spread: 50, tintStrength: 1.3, textMode: 'auto' },
+    style: { appearance: 'tinted', radius: 999, light: 58, refraction: 45, depth: 50, dispersion: 0, frost: 6, spread: 50, tintStrength: 1.3, textMode: 'white' },
   },
   solid: {
     label: '实体阅读',
