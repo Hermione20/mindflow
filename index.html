@@ -78,6 +78,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>
           <span>删除</span>
         </button>
+        <button id="btn-marquee" class="tool-btn" title="框选多个节点（Shift + 拖拽亦可）">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="3 2.8"><path d="M4.5 8V6.2A1.7 1.7 0 0 1 6.2 4.5H8M16 4.5h1.8A1.7 1.7 0 0 1 19.5 6.2V8M19.5 16v1.8a1.7 1.7 0 0 1-1.7 1.7H16M8 19.5H6.2a1.7 1.7 0 0 1-1.7-1.7V16"/></svg>
+          <span>框选</span>
+        </button>
         <span class="toolbar__divider"></span>
         <button id="btn-layout" class="tool-btn" title="重新整理布局 (L)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 18h16M4 12h10M4 6h16"/><circle cx="18" cy="12" r="2" fill="currentColor" stroke="none"/></svg>
@@ -248,6 +252,8 @@
             <li><b>拖拽节点</b>：弹簧物理跟随，松手回弹稳定</li>
             <li><b>拖拽右下角 ◢</b>：单独调整该节点大小</li>
             <li><b>拖拽空白处</b>：平移画布；<b>滚轮</b>：以鼠标为中心缩放</li>
+            <li><b>Shift + 拖拽</b>（或工具栏「框选」）：圈出一片节点；<b>Ctrl / Cmd + A</b> 全选，<b>Shift + 单击</b> 增减单个</li>
+            <li><b>多选之后</b>：拖动其中任意一个即整组一起走，<b>Delete</b> 一并删除，底部工具条可整组收起 / 展开</li>
             <li><b>点节点右上角标</b>：收起 / 展开它下面的所有层级（多级收起）</li>
             <li><b>C / Shift + C</b>：收起全部主枝 / 收起当前选中的子树</li>
             <li><b>D</b>：进入「深潜」—— 图上任意一个节点都能当入口，用五层提问（直觉 / 机制 / 边界 / 关联 / 迁移）一步步推导，每答一层图上就长出一个节点</li>

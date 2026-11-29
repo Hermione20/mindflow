@@ -878,6 +878,154 @@ body.on-light-bg .switch {
 }
 
 /* ------------------------------------------------------------
+   框选与多选
+   ------------------------------------------------------------ */
+/* 选框画在屏幕坐标上，不随相机缩放变形 —— 它是一块「玻璃取景框」 */
+.marquee {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 22;
+  border: 2px dashed rgba(255, 255, 255, 0.9);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.07);
+  /* 虚线两侧各压一道深色发丝：无论底下是雪、是海还是暗色玻璃，
+     白虚线的两边永远有一侧是深色的，边框就不会化掉 */
+  box-shadow:
+    0 0 0 1px rgba(10, 20, 26, 0.32),
+    inset 0 0 0 1px rgba(10, 20, 26, 0.26),
+    0 0 30px rgba(146, 200, 255, 0.16);
+  pointer-events: none;
+  will-change: transform, width, height;
+}
+/* 亮底（冰川）上反相：深色虚线 + 白色发丝衬底 */
+body.on-light-bg .marquee {
+  border-color: rgba(14, 30, 38, 0.88);
+  background: rgba(14, 30, 38, 0.05);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    0 0 30px rgba(14, 30, 38, 0.12);
+}
+/* 圈住几个就在角上写几个，拖的时候不用数 */
+.marquee__count {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #12100c;
+  background: rgba(250, 245, 235, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.36);
+  opacity: 0;
+  transform: scale(0.78);
+  transition: opacity 0.14s ease, transform 0.18s var(--ease-spring);
+}
+.marquee:not(.is-empty) .marquee__count {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.stage.is-marqueeing {
+  cursor: crosshair;
+}
+body.is-marquee-mode .stage {
+  cursor: crosshair;
+}
+body.is-space-pan .stage,
+body.is-space-pan.is-marquee-mode .stage {
+  cursor: grab;
+}
+
+/* 多选之后浮出的一条小工具条：数字 + 三个动作，够用就好 */
+.sel-bar {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: 100px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 7px 6px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(30, 29, 38, 0.78), rgba(16, 15, 22, 0.72));
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: rgba(244, 242, 255, 0.95);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sel-bar[hidden] {
+  display: none;
+}
+.sel-bar.is-pop {
+  animation: sel-bar-in 0.34s var(--ease-spring) both;
+}
+@keyframes sel-bar-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+.sel-bar__count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding-right: 4px;
+  color: rgba(232, 228, 246, 0.66);
+  letter-spacing: 0.02em;
+}
+.sel-bar__count b {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgba(252, 246, 232, 0.98);
+}
+.sel-bar__sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 5px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.sel-bar button {
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(240, 236, 250, 0.8);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.sel-bar button:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.sel-bar button[data-act='delete']:hover {
+  background: rgba(255, 116, 116, 0.16);
+  color: #ffd9d9;
+}
+.sel-bar button[data-act='clear'] {
+  color: rgba(232, 228, 246, 0.52);
+}
+
+/* ------------------------------------------------------------
    响应式
    ------------------------------------------------------------ */
 @media (max-width: 860px) {

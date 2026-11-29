@@ -9,6 +9,8 @@
  * 导致“双击文字”永远被识别成“双击节点”。
  */
 
+import { Marquee } from './selection.js';
+
 export class Interactions {
   constructor({ map, camera, nodeView, stage, app }) {
     this.map = map;
@@ -24,6 +26,9 @@ export class Interactions {
     this.editingId = null;
     this.clickTimer = null;        // 区分单击与双击
     this.suppressClickUntil = 0;   // 拖拽后抑制 click
+    this.spaceDown = false;        // 框选模式下按住空格临时平移
+
+    this.marquee = new Marquee({ app, stage });
 
     this.bindStage();
   }
@@ -49,11 +54,25 @@ export class Interactions {
       if (this.editingId === node.id) return;
       event.stopPropagation();
 
-      this.app.select(node.id);
+      // Shift / Ctrl / Cmd + 点节点 = 加进选区或移出；否则按下即（重新）选它
+      const additive = event.shiftKey || event.ctrlKey || event.metaKey;
+      if (additive) this.app.toggleInSelection(node.id);
+      else if (!this.app.isSelected(node.id)) this.app.select(node.id);
+
+      // 拖一个已选中的节点 = 拖走整片选区（连同各自的子树）
+      const roots =
+        this.app.isSelected(node.id) && this.app.selection.size > 1
+          ? this.app.selectedIds
+          : [node.id];
+      const set = new Set();
+      for (const id of roots) {
+        set.add(id);
+        for (const d of this.map.getDescendants(id)) set.add(d.id);
+      }
+
       const world = this.camera.toWorld(event.clientX, event.clientY, innerWidth, innerHeight);
-      const subtree = [node.id, ...this.map.getDescendants(node.id).map((n) => n.id)];
       const origin = new Map(
-        subtree.map((id) => {
+        [...set].map((id) => {
           const n = this.map.getNode(id);
           return [id, { tx: n.tx, ty: n.ty }];
         })
@@ -61,88 +80,21 @@ export class Interactions {
 
       this.nodeDrag = {
         id: node.id,
+        element,
         startWorld: world,
         startClient: { x: event.clientX, y: event.clientY },
         origin,
         moved: false,
-        captured: false,
         lastWorld: world,
         lastTime: event.timeStamp,
         velocity: { x: 0, y: 0 },
       };
       element.classList.add('is-dragging');
       document.body.classList.add('is-interacting');
-      // 不在此处 setPointerCapture —— 留给缩放手柄与双击文字正常触发
+      // 不做指针捕获：捕获会把 dblclick 的目标改写成捕获元素，
+      // 「双击文字」就再也进不了编辑。移动与松手统一交给 window 上的监听。
     });
 
-    body.addEventListener('pointermove', (event) => {
-      const drag = this.nodeDrag;
-      if (!drag || drag.id !== node.id) return;
-
-      const travel = Math.hypot(
-        event.clientX - drag.startClient.x,
-        event.clientY - drag.startClient.y
-      );
-
-      // 超过阈值才真正进入拖拽并捕获指针
-      if (!drag.captured && travel > 4) {
-        body.setPointerCapture(event.pointerId);
-        drag.captured = true;
-      }
-      if (travel <= 1.5) return;
-
-      const world = this.camera.toWorld(event.clientX, event.clientY, innerWidth, innerHeight);
-      const dx = world.x - drag.startWorld.x;
-      const dy = world.y - drag.startWorld.y;
-      drag.moved = true;
-
-      for (const [id, original] of drag.origin) {
-        const target = this.map.getNode(id);
-        if (!target) continue;
-        target.tx = original.tx + dx;
-        target.ty = original.ty + dy;
-      }
-
-      // 记录瞬时速度，松手后给一点惯性，弹动更有动态感
-      const dt = Math.max(8, event.timeStamp - drag.lastTime) / 1000;
-      drag.velocity = {
-        x: (world.x - drag.lastWorld.x) / dt,
-        y: (world.y - drag.lastWorld.y) / dt,
-      };
-      drag.lastWorld = world;
-      drag.lastTime = event.timeStamp;
-
-      // 被拖拽节点本身瞬时跟随，子树由弹簧产生延迟感
-      const dragged = this.map.getNode(node.id);
-      dragged.x = dragged.tx;
-      dragged.y = dragged.ty;
-      dragged.vx = 0;
-      dragged.vy = 0;
-    });
-
-    const endDrag = (event) => {
-      const drag = this.nodeDrag;
-      if (!drag || drag.id !== node.id) return;
-      element.classList.remove('is-dragging');
-      if (drag.captured && body.hasPointerCapture(event.pointerId)) {
-        body.releasePointerCapture(event.pointerId);
-      }
-      if (drag.moved) {
-        this.suppressClickUntil = performance.now() + 350;
-        // 松手时注入 25% 的瞬时速度，产生轻微过冲后回弹的动态感
-        const dragged = this.map.getNode(node.id);
-        if (dragged) {
-          dragged.vx = drag.velocity.x * 0.25;
-          dragged.vy = drag.velocity.y * 0.25;
-        }
-      }
-      this.nodeDrag = null;
-      document.body.classList.remove('is-interacting');
-      // 拖拽结束后立刻刷新一次对比度，让文字跟上新背景位置
-      this.app.refreshContrast();
-    };
-    body.addEventListener('pointerup', endDrag);
-    body.addEventListener('pointercancel', endDrag);
 
     /* ---------------- 单击：切换持久的聚焦透明度 ----------------
        延迟 240ms 执行，若期间触发 dblclick 则取消，避免与新增/编辑冲突 */
@@ -237,11 +189,98 @@ export class Interactions {
     });
   }
 
+  /* ----------------------------------------------------------
+     节点拖拽：移动与松手都挂在 window 上
+     拖到节点外面、快速甩动、指针越过顶栏都不会丢事件
+     ---------------------------------------------------------- */
+  onNodeDragMove(event) {
+    const drag = this.nodeDrag;
+    if (!drag) return;
+
+    const travel = Math.hypot(
+      event.clientX - drag.startClient.x,
+      event.clientY - drag.startClient.y
+    );
+    if (travel <= 1.5) return;
+
+    const world = this.camera.toWorld(event.clientX, event.clientY, innerWidth, innerHeight);
+    const dx = world.x - drag.startWorld.x;
+    const dy = world.y - drag.startWorld.y;
+    drag.moved = true;
+
+    // 整片选区（及各自的子树）一起走：位移相同，弹簧让它们各自带一点延迟
+    for (const [id, original] of drag.origin) {
+      const target = this.map.getNode(id);
+      if (!target) continue;
+      target.tx = original.tx + dx;
+      target.ty = original.ty + dy;
+    }
+
+    // 记录瞬时速度，松手后给一点惯性，弹动更有动态感
+    const dt = Math.max(8, event.timeStamp - drag.lastTime) / 1000;
+    drag.velocity = {
+      x: (world.x - drag.lastWorld.x) / dt,
+      y: (world.y - drag.lastWorld.y) / dt,
+    };
+    drag.lastWorld = world;
+    drag.lastTime = event.timeStamp;
+
+    // 被拖拽节点本身瞬时跟随，子树由弹簧产生延迟感
+    const dragged = this.map.getNode(drag.id);
+    if (!dragged) return;
+    dragged.x = dragged.tx;
+    dragged.y = dragged.ty;
+    dragged.vx = 0;
+    dragged.vy = 0;
+  }
+
+  onNodeDragEnd() {
+    const drag = this.nodeDrag;
+    if (!drag) return;
+    drag.element?.classList.remove('is-dragging');
+    if (drag.moved) {
+      this.suppressClickUntil = performance.now() + 350;
+      // 松手时注入 25% 的瞬时速度，产生轻微过冲后回弹的动态感
+      const dragged = this.map.getNode(drag.id);
+      if (dragged) {
+        dragged.vx = drag.velocity.x * 0.25;
+        dragged.vy = drag.velocity.y * 0.25;
+      }
+    }
+    this.nodeDrag = null;
+    document.body.classList.remove('is-interacting');
+    // 拖拽结束后立刻刷新一次对比度，让文字跟上新背景位置
+    this.app.refreshContrast();
+  }
+
   /** 画布平移 / 滚轮缩放 / 全局快捷键 */
   bindStage() {
+    window.addEventListener('pointermove', (event) => this.onNodeDragMove(event));
+    window.addEventListener('pointerup', () => this.onNodeDragEnd());
+    window.addEventListener('pointercancel', () => this.onNodeDragEnd());
+
     this.stage.addEventListener('pointerdown', (event) => {
+      // 中键：任何模式下都是平移（框选模式里尤其需要）
+      if (event.button === 1) {
+        this.panDrag = { x: event.clientX, y: event.clientY };
+        this.stage.classList.add('is-panning');
+        this.stage.setPointerCapture(event.pointerId);
+        return;
+      }
       if (event.button !== 0) return;
-      this.app.select(null);
+
+      // 框选：Shift + 拖（临时），或工具栏「框选」模式下直接拖（空格 / 中键仍可平移）
+      const diving = document.body.classList.contains('is-diving');
+      const wantMarquee = !diving && !this.spaceDown && (event.shiftKey || this.app.marqueeMode);
+      if (wantMarquee) {
+        this.marquee.begin(event.clientX, event.clientY, { additive: event.shiftKey });
+        this.stage.classList.add('is-marqueeing');
+        this.stage.setPointerCapture(event.pointerId);
+        return;
+      }
+
+      // 空格是「临时平移」，不是「点空白」—— 这时不该清掉刚框好的一片
+      if (!this.spaceDown && !event.shiftKey && !event.metaKey && !event.ctrlKey) this.app.select(null);
       this.panDrag = { x: event.clientX, y: event.clientY };
       this.stage.classList.add('is-panning');
       document.body.classList.add('is-interacting');
@@ -249,6 +288,10 @@ export class Interactions {
     });
 
     this.stage.addEventListener('pointermove', (event) => {
+      if (this.marquee.active) {
+        this.marquee.update(event.clientX, event.clientY);
+        return;
+      }
       if (!this.panDrag) return;
       const dx = event.clientX - this.panDrag.x;
       const dy = event.clientY - this.panDrag.y;
@@ -257,6 +300,14 @@ export class Interactions {
     });
 
     const endPan = (event) => {
+      if (this.marquee.active) {
+        if (this.stage.hasPointerCapture(event.pointerId)) {
+          this.stage.releasePointerCapture(event.pointerId);
+        }
+        this.marquee.end();
+        document.body.classList.remove('is-interacting');
+        return;
+      }
       if (!this.panDrag) return;
       this.panDrag = null;
       this.stage.classList.remove('is-panning');
@@ -278,12 +329,18 @@ export class Interactions {
     );
 
     window.addEventListener('keydown', (event) => {
-      const typing = document.activeElement?.contentEditable === 'true';
+      const el = document.activeElement;
+      // 正在写东西（节点文字、输入框、下拉）时，快捷键让位给输入
+      const typing =
+        el?.contentEditable === 'true' || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName ?? '');
       if (typing) return;
       // 深潜模式接管键盘（1/2/3 作答、Enter 继续、← 回退、Esc 退出）
       if (document.body.classList.contains('is-diving')) return;
 
-      if (event.key === 'Enter') this.app.addChild(this.app.selectedId ?? this.map.rootId);
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+        event.preventDefault();
+        this.app.selectAll();
+      } else if (event.key === 'Enter') this.app.addChild(this.app.selectedId ?? this.map.rootId);
       else if (event.key === 'Delete' || event.key === 'Backspace') this.app.deleteSelected();
       else if (event.key.toLowerCase() === 'd' && !event.ctrlKey && !event.metaKey) this.app.dive?.toggle();
       else if (event.key.toLowerCase() === 'c' && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -300,11 +357,34 @@ export class Interactions {
       else if (event.key === 'F2' && this.app.selectedId) {
         event.preventDefault();
         this.startEdit(this.app.selectedId);
-      } else if (event.key === 'Escape') this.app.select(null);
+      } else if (event.key === 'Escape') {
+        // Esc 先退掉框选模式，再退掉选择 —— 两个状态各有各的出口
+        if (this.app.marqueeMode) this.app.setMarqueeMode(false);
+        else this.app.select(null);
+      }
       else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         this.app.exportJSON();
       }
+    });
+
+    // 框选模式下按住空格 = 临时平移，手感跟专业编辑器一致
+    window.addEventListener('keydown', (event) => {
+      if (event.code === 'Space' && document.activeElement?.contentEditable !== 'true') {
+        this.spaceDown = true;
+        document.body.classList.add('is-space-pan');
+        if (this.app.marqueeMode) event.preventDefault();
+      }
+    });
+    window.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        this.spaceDown = false;
+        document.body.classList.remove('is-space-pan');
+      }
+    });
+    window.addEventListener('blur', () => {
+      this.spaceDown = false;
+      document.body.classList.remove('is-space-pan');
     });
 
     // 鼠标柔光跟随（插值平滑）

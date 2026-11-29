@@ -22,6 +22,7 @@ import { Interactions } from './ui/interactions.js';
 import { BackgroundController } from './ui/background.js';
 import { ContrastGuard } from './ui/contrast.js';
 import { DivePanel } from './ui/dive.js';
+import { SelectionBar } from './ui/selection.js';
 
 class App {
   constructor() {
@@ -74,6 +75,10 @@ class App {
     });
 
     this.selectedId = null;
+    /** 多选集合：框选 / Ctrl+A / Shift 点击都会往这里加 */
+    this.selection = new Set();
+    /** 框选模式（工具栏开关）：开着时空白处拖动即框选，而不是平移 */
+    this.marqueeMode = false;
     this.linksVisible = true;
     this.pulsesVisible = true;
     this.nodeLayer = nodeLayer;
@@ -88,6 +93,8 @@ class App {
 
     // 深潜推演模式：引导式理解，需要在 sync 之后才能取到节点尺寸
     this.dive = new DivePanel(this);
+    // 多选工具条：选中 2 个以上节点时浮出
+    this.selectionBar = new SelectionBar(this);
 
     this.lastTime = performance.now();
     this.lastContrastCheck = 0;
@@ -111,16 +118,75 @@ class App {
   /* ----------------------------------------------------------
      App 动作（供按钮和快捷键调用）
      ---------------------------------------------------------- */
-  select(id) {
-    this.selectedId = id;
-    this.nodeView.setSelected(id);
+  select(id, options = {}) {
+    if (!id) return this.setSelection([], null);
+    this.setSelection([id], id, options);
+  }
+
+  /** 把某个节点加进 / 移出选区（Shift + 单击） */
+  toggleInSelection(id) {
+    const next = new Set(this.selection);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    const list = [...next];
+    this.setSelection(next, next.has(id) ? id : list[list.length - 1] ?? null);
+  }
+
+  isSelected(id) {
+    return this.selection.has(id);
+  }
+
+  get selectedIds() {
+    return [...this.selection];
+  }
+
+  /**
+   * 选区是唯一真源，selectedId 只是其中的「主角」。
+   * silent 用于框选过程中的实时预览：不弹涟漪、不重建样式面板，只改视觉。
+   */
+  setSelection(ids, primary = null, { silent = false } = {}) {
+    const list = [...(ids ?? [])].filter((id) => this.map.getNode(id));
+    this.selection = new Set(list);
+    this.selectedId = primary && this.selection.has(primary) ? primary : list[0] ?? null;
+    this.nodeView.setSelection(this.selection, this.selectedId);
+    if (silent) return;
+
     this.syncNodeStylePanel();
-    if (!id) return;
-    const node = this.map.getNode(id);
+    this.selectionBar?.update();
+    if (!this.selectedId) return;
+    const node = this.map.getNode(this.selectedId);
     if (!node) return;
     this.effects.ripple(node.x, node.y, PALETTE[node.accentIndex % PALETTE.length].rgb);
     // 深潜开场时，点图上任意一个节点就等于「选它作入口」
-    if (this.dive?.active && this.dive.session.phase === 'intro') this.dive.begin(id);
+    if (this.dive?.active && this.dive.session.phase === 'intro') this.dive.begin(this.selectedId);
+  }
+
+  /** Ctrl / Cmd + A：选中当前可见的所有节点 */
+  selectAll() {
+    const ids = [...this.map.nodes.values()]
+      .filter((n) => this.map.isVisible(n.id))
+      .map((n) => n.id);
+    if (!ids.length) return;
+    const primary = this.selection.has(this.selectedId) ? this.selectedId : ids[0];
+    this.setSelection(ids, primary);
+  }
+
+  /** 框选模式开关：工具栏按钮与 Esc 都走这里 */
+  setMarqueeMode(on) {
+    this.marqueeMode = !!on;
+    document.body.classList.toggle('is-marquee-mode', this.marqueeMode);
+    document.getElementById('btn-marquee')?.classList.toggle('is-active', this.marqueeMode);
+  }
+
+  /** 选区一起收起 / 展开 */
+  setSelectionCollapsed(collapsed) {
+    const targets = this.selectedIds.filter(
+      (id) => this.map.getNode(id) && this.map.getChildren(id).length > 0
+    );
+    if (!targets.length) return;
+    for (const id of targets) this.map.setCollapsed(id, collapsed);
+    this.afterCollapseChange();
+    this.fitView();
   }
 
   addChild(parentId) {
@@ -138,14 +204,18 @@ class App {
   }
 
   deleteSelected() {
-    const id = this.selectedId;
-    if (!id || id === this.map.rootId) return;
-    const node = this.map.getNode(id);
-    if (!node) return;
+    const ids = this.selectedIds.filter((id) => id !== this.map.rootId && this.map.getNode(id));
+    if (!ids.length) return;
 
-    this.effects.burst(node.x, node.y, PALETTE[node.accentIndex % PALETTE.length].rgb, 18);
-    this.map.removeNode(id);
-    this.selectedId = null;
+    // 从最深的往下删：先删父节点的话，子节点会连同一起消失，再删就找不到对象了
+    ids.sort((a, b) => (this.map.getNode(b)?.depth ?? 0) - (this.map.getNode(a)?.depth ?? 0));
+    for (const id of ids) {
+      const node = this.map.getNode(id);
+      if (!node) continue;
+      this.effects.burst(node.x, node.y, PALETTE[node.accentIndex % PALETTE.length].rgb, 18);
+      this.map.removeNode(id);
+    }
+    this.setSelection([], null);
     this.sync();
   }
 
@@ -316,15 +386,28 @@ class App {
   }
 
   afterCollapseChange() {
-    // 选中节点被自己或祖先收起时，把选择上移到最近的可见祖先
-    const selected = this.map.getNode(this.selectedId);
-    if (selected && !this.map.isVisible(selected.id)) {
-      let cursor = selected.parentId ? this.map.getNode(selected.parentId) : null;
-      while (cursor && !this.map.isVisible(cursor.id)) {
+    const visible = (id) => !!id && this.map.isVisible(id);
+    let primary = this.selectedId;
+    let list = this.selectedIds.filter(visible);
+
+    // 主角被自己或祖先收起来了：把选择上移到最近的可见祖先
+    if (primary && !visible(primary)) {
+      let cursor = this.map.getNode(primary)?.parentId
+        ? this.map.getNode(this.map.getNode(primary).parentId)
+        : null;
+      while (cursor && !visible(cursor.id)) {
         cursor = cursor.parentId ? this.map.getNode(cursor.parentId) : null;
       }
-      this.select(cursor ? cursor.id : this.map.rootId);
+      primary = cursor ? cursor.id : this.map.rootId;
+      if (!list.includes(primary)) list = [primary, ...list];
+    } else if (!primary && list.length) {
+      primary = list[0];
     }
+
+    // 被收起来的那些也从选区里剔掉，别让「已选 8 个」里藏着看不见的节点
+    this.setSelection(list, primary, { silent: true });
+    this.syncNodeStylePanel();
+    this.selectionBar?.update();
     this.sync();
     this.syncCollapseButtons();
     this.refreshContrast();
@@ -435,6 +518,7 @@ class App {
     on('btn-layout', () => this.relayout());
     on('btn-focus', () => this.focus());
     on('btn-toggle-links', () => this.toggleLinks());
+    on('btn-marquee', () => this.setMarqueeMode(!this.marqueeMode));
     on('btn-collapse', () => this.toggleCollapseAll());
     on('btn-dive', () => this.dive?.toggle());
     on('btn-export', () => this.exportJSON());

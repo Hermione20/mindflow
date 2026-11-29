@@ -838,6 +838,13 @@ body.is-diving .toolbar {
 body.is-diving .toolbar:hover {
   opacity: 1;
 }
+/* 深潜时把多选工具条也让开，暗房里只留一条推导路径 */
+body.is-diving .sel-bar,
+body.is-diving .marquee {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* 工具栏退后了，但「深潜」这个开关必须还能认出来 */
 body.is-diving .tool-btn--dive.is-active,
 body.is-diving.on-light-bg .tool-btn--dive.is-active {

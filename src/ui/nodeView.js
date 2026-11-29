@@ -21,6 +21,8 @@ export class NodeView {
     /** @type {Map<string, {root: HTMLElement, body: HTMLElement, label: HTMLElement, meta: HTMLElement, badge: HTMLElement}>} */
     this.elements = new Map();
     this.selectedId = null;
+    /** 多选集合：框选会一次点亮多个节点，selectedId 只是其中的「主角」 */
+    this.selection = new Set();
     /** 深潜聚焦：{ focusId, keep:Set } —— 不在 keep 里的节点会被压暗 */
     this.diveFocus = null;
   }
@@ -47,6 +49,7 @@ export class NodeView {
           <div class="node__meta">${DEPTH_TAG[Math.min(node.depth, 3)]}</div>
         </div>
         <div class="node__rim"></div>
+        <i class="node__pick" aria-hidden="true"></i>
         <div class="node__resize" title="拖拽调整该节点大小">◢</div>
       </div>
     `;
@@ -150,7 +153,7 @@ export class NodeView {
     for (const id of [...this.elements.keys()]) {
       if (!this.map.getNode(id)) this.destroy(id);
     }
-    this.setSelected(this.selectedId);
+    this.setSelection(this.selection, this.selectedId);
     this.applyDiveFocus();
   }
 
@@ -234,12 +237,26 @@ export class NodeView {
     entry.root.style.setProperty('--node-local', size);
   }
 
-  /** 设置选中态 */
-  setSelected(id) {
-    this.selectedId = id;
+  /**
+   * 设置选中态：ids 可以是一个、也可以是框选出来的一整片。
+   * primary 是「主角」—— 样式面板、添加子节点都作用于它，视觉上给它加一层更实的环。
+   */
+  setSelection(ids, primary = null) {
+    const set = ids instanceof Set ? ids : new Set(ids ?? []);
+    this.selection = set;
+    this.selectedId = primary ?? null;
     for (const [nodeId, entry] of this.elements) {
-      entry.root.classList.toggle('is-selected', nodeId === id);
+      const on = set.has(nodeId);
+      entry.root.classList.toggle('is-selected', on);
+      entry.root.classList.toggle('is-primary', on && nodeId === this.selectedId);
+      // 多选时不再逐个放大，缩放在一片节点上会显得浮动不安
+      entry.root.classList.toggle('is-multi-selected', on && set.size > 1);
     }
+  }
+
+  /** 单选兼容旧调用 */
+  setSelected(id) {
+    this.setSelection(id ? new Set([id]) : new Set(), id);
   }
 
   /** 将节点文字切换为可编辑状态 */

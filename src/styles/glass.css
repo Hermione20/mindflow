@@ -78,6 +78,11 @@ body.is-interacting .node__refraction {
 .node.is-selected .node__body {
   transform: translate(-50%, -50%) scale(calc(var(--size-factor) * 1.03));
 }
+/* 框选出来的整片节点不逐个放大：一片同时在呼吸会显得画面在抖，
+   改用同样的描边 + 一个更薄的环来表示「都在选区里」 */
+.node.is-multi-selected .node__body {
+  transform: translate(-50%, -50%) scale(calc(var(--size-factor) * 1));
+}
 .node.is-selected:hover .node__body,
 .node.is-dragging:hover .node__body {
   transform: translate(-50%, -50%) scale(calc(var(--size-factor) * 1.06));
@@ -124,6 +129,46 @@ body.is-interacting .node__refraction {
 }
 .node.is-selected .node__halo,
 .node.is-focused .node__halo {
+  opacity: 1;
+  transform: scale(1);
+}
+/* 多选时环略收一点，避免十几个环抢戏；主角（最后点的那个）保持全亮 */
+.node.is-multi-selected:not(.is-primary) .node__halo {
+  opacity: 0.72;
+  transform: scale(0.99);
+}
+
+/* 每个被框中的节点左上角盖一枚小勾 —— 一片节点里靠环认人太费力，
+   一个勾比一圈光更笃定。只在多选时出现，单选仍是纯粹的环 */
+.node__pick {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  z-index: 4;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(248, 245, 237, 0.96);
+  box-shadow:
+    0 2px 8px rgba(12, 18, 20, 0.32),
+    inset 0 0 0 1px rgba(20, 30, 30, 0.08);
+  opacity: 0;
+  transform: scale(0.55);
+  transition: opacity 0.16s ease, transform 0.24s var(--ease-spring);
+  pointer-events: none;
+}
+.node__pick::after {
+  content: "";
+  width: 8px;
+  height: 4.5px;
+  margin-top: -1.5px;
+  border-left: 1.8px solid #2b3a38;
+  border-bottom: 1.8px solid #2b3a38;
+  transform: rotate(-45deg);
+}
+.node.is-multi-selected .node__pick {
   opacity: 1;
   transform: scale(1);
 }
