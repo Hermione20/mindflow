@@ -130,6 +130,12 @@ class App {
     this.camera.reset();
   }
 
+  /** 交互结束后立即刷新对比度（平时由主循环低频采样） */
+  refreshContrast() {
+    this.contrast.update(innerWidth, innerHeight);
+    this.lastContrastCheck = performance.now();
+  }
+
   /** 单击切换节点聚焦态：着色浓度变化持续保留，再次单击恢复 */
   toggleFocus(id) {
     const node = this.map.getNode(id);
@@ -271,8 +277,8 @@ class App {
     this.linkLayer.render(this.camera, now, width, height);
     this.interactions.renderGlow();
 
-    // 对比度采样约 8fps 即可：拖拽 / 缩放 / 换背景时都会随之更新
-    if (now - this.lastContrastCheck > 120) {
+    // 对比度采样约 5fps；拖拽 / 平移 / 缩放手柄期间暂停，避免与手势争抢主线程
+    if (!document.body.classList.contains('is-interacting') && now - this.lastContrastCheck > 200) {
       this.lastContrastCheck = now;
       this.contrast.update(width, height);
     }

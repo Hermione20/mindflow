@@ -68,7 +68,10 @@ export class NodeView {
     });
 
     this.layer.appendChild(root);
-    this.elements.set(node.id, { root, body, label, resizeHandle, badge: null });
+    // 基准尺寸只在创建时读取一次，避免对比度采样每帧触发强制布局
+    const baseW = body.offsetWidth || 120;
+    const baseH = body.offsetHeight || 54;
+    this.elements.set(node.id, { root, body, label, resizeHandle, badge: null, baseW, baseH });
 
     // 首次渲染位置，避免从 (0,0) 闪一下
     root.style.transform = `translate3d(${node.x}px, ${node.y}px, 0)`;

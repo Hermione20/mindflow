@@ -61,8 +61,12 @@ export class Interactions {
         origin,
         moved: false,
         captured: false,
+        lastWorld: world,
+        lastTime: event.timeStamp,
+        velocity: { x: 0, y: 0 },
       };
       element.classList.add('is-dragging');
+      document.body.classList.add('is-interacting');
       // 不在此处 setPointerCapture —— 留给缩放手柄与双击文字正常触发
     });
 
@@ -94,6 +98,15 @@ export class Interactions {
         target.ty = original.ty + dy;
       }
 
+      // 记录瞬时速度，松手后给一点惯性，弹动更有动态感
+      const dt = Math.max(8, event.timeStamp - drag.lastTime) / 1000;
+      drag.velocity = {
+        x: (world.x - drag.lastWorld.x) / dt,
+        y: (world.y - drag.lastWorld.y) / dt,
+      };
+      drag.lastWorld = world;
+      drag.lastTime = event.timeStamp;
+
       // 被拖拽节点本身瞬时跟随，子树由弹簧产生延迟感
       const dragged = this.map.getNode(node.id);
       dragged.x = dragged.tx;
@@ -109,8 +122,19 @@ export class Interactions {
       if (drag.captured && body.hasPointerCapture(event.pointerId)) {
         body.releasePointerCapture(event.pointerId);
       }
-      if (drag.moved) this.suppressClickUntil = performance.now() + 350;
+      if (drag.moved) {
+        this.suppressClickUntil = performance.now() + 350;
+        // 松手时注入 25% 的瞬时速度，产生轻微过冲后回弹的动态感
+        const dragged = this.map.getNode(node.id);
+        if (dragged) {
+          dragged.vx = drag.velocity.x * 0.25;
+          dragged.vy = drag.velocity.y * 0.25;
+        }
+      }
       this.nodeDrag = null;
+      document.body.classList.remove('is-interacting');
+      // 拖拽结束后立刻刷新一次对比度，让文字跟上新背景位置
+      this.app.refreshContrast();
     };
     body.addEventListener('pointerup', endDrag);
     body.addEventListener('pointercancel', endDrag);
@@ -162,6 +186,7 @@ export class Interactions {
         startSize: nodeData.size ?? 1,
       };
       element.classList.add('is-resizing');
+      document.body.classList.add('is-interacting');
     });
 
     handle.addEventListener('pointermove', (event) => {
@@ -181,6 +206,8 @@ export class Interactions {
       if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
       element.classList.remove('is-resizing');
       this.resizeDrag = null;
+      document.body.classList.remove('is-interacting');
+      this.app.refreshContrast();
     };
     handle.addEventListener('pointerup', endResize);
     handle.addEventListener('pointercancel', endResize);
@@ -206,6 +233,7 @@ export class Interactions {
       this.app.select(null);
       this.panDrag = { x: event.clientX, y: event.clientY };
       this.stage.classList.add('is-panning');
+      document.body.classList.add('is-interacting');
       this.stage.setPointerCapture(event.pointerId);
     });
 
@@ -221,7 +249,9 @@ export class Interactions {
       if (!this.panDrag) return;
       this.panDrag = null;
       this.stage.classList.remove('is-panning');
+      document.body.classList.remove('is-interacting');
       if (this.stage.hasPointerCapture(event.pointerId)) this.stage.releasePointerCapture(event.pointerId);
+      this.app.refreshContrast();
     };
     this.stage.addEventListener('pointerup', endPan);
     this.stage.addEventListener('pointercancel', endPan);

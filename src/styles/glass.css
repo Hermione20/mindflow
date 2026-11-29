@@ -32,6 +32,17 @@
   transition: none !important;
 }
 
+/* 拖动期间关闭昂贵滤镜与模糊，保证跟手帧率；松手后由交互层恢复 */
+body.is-interacting .node__surface,
+body.is-interacting .node__refraction {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.is-interacting .node__refraction {
+  filter: none !important;
+  visibility: hidden; /* 拖动时完全跳过折射层绘制，松手后恢复 */
+}
+
 .node--root .node__body { --base-w: 176px; --base-h: 78px; }
 .node--d1   .node__body { --base-w: 148px; --base-h: 62px; }
 .node--d2   .node__body { --base-w: 128px; --base-h: 54px; }
@@ -40,6 +51,7 @@
 .node__body {
   --size-factor: calc(var(--node-scale, 1) * var(--node-local, 1));
   position: relative;
+  will-change: transform;
   width: var(--base-w);
   height: var(--base-h);
   transform: translate(-50%, -50%) scale(var(--size-factor));
@@ -138,9 +150,9 @@
       rgba(var(--node-tint-rgb, 255, 255, 255), var(--node-tint-alpha, 0.12)),
       rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.12) * 0.45))
     );
-  /* 柔和模糊仅作兼容回退；真实折光由 .node__refraction 的 SVG 位移完成 */
-  backdrop-filter: blur(9px) saturate(120%);
-  -webkit-backdrop-filter: blur(9px) saturate(120%);
+  /* 常态完全透明：不做背景模糊，背景清晰可见；折光只发生在边缘折射层 */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow:
     0 8px 24px rgba(19, 37, 41, 0.26),
@@ -336,6 +348,8 @@
   border-radius: 6px;
   padding: 2px 4px;
   cursor: inherit;
+  /* 背景变化时文字颜色平滑过渡，让自适应更容易被感知 */
+  transition: color 0.25s ease, text-shadow 0.25s ease;
 }
 .node--root .node__label {
   font-size: var(--text-body-lg);
@@ -364,6 +378,7 @@
   text-transform: uppercase;
   color: var(--node-meta-color, rgba(255, 255, 255, 0.85));
   opacity: 0.85;
+  transition: color 0.25s ease;
 }
 .node--root .node__meta { font-size: var(--text-label); }
 

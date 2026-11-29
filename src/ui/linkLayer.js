@@ -102,11 +102,17 @@ export class LinkLayer {
       const d = `M ${px.toFixed(1)} ${py.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${cx.toFixed(1)} ${cy.toFixed(1)}`;
       for (const path of link.paths) path.setAttribute('d', d);
 
-      // 光点沿曲线运动；getPointAtLength 在 path 的本地坐标系中工作
+      // 用解析贝塞尔直接求点，避免每帧 getTotalLength/getPointAtLength 触发 SVG 布局测量
       const t = (now * 0.00022 + link.phase) % 1;
-      const point = link.paths[2].getPointAtLength(link.paths[2].getTotalLength() * t);
-      link.pulse.setAttribute('cx', point.x.toFixed(1));
-      link.pulse.setAttribute('cy', point.y.toFixed(1));
+      const mt = 1 - t;
+      const a = mt * mt * mt;
+      const b = 3 * mt * mt * t;
+      const c = 3 * mt * t * t;
+      const d2 = t * t * t;
+      const pointX = a * px + b * c1x + c * c2x + d2 * cx;
+      const pointY = a * py + b * c1y + c * c2y + d2 * cy;
+      link.pulse.setAttribute('cx', pointX.toFixed(1));
+      link.pulse.setAttribute('cy', pointY.toFixed(1));
       link.pulse.setAttribute('opacity', (Math.sin(t * Math.PI) * 0.85 + 0.15).toFixed(2));
     }
   }

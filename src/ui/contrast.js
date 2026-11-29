@@ -17,7 +17,7 @@ import { PALETTE } from '../config.js';
 const LIGHT_TINT = { rgb: [239, 245, 242], lum: 0.868 };
 const DARK_TINT = { rgb: [37, 65, 74], lum: 0.048 };
 
-const MIN_ALPHA = 0.08;
+const MIN_ALPHA = 0.02; // 常态近乎全透明，让背景清晰可见
 const MAX_ALPHA = 0.9;
 const TARGET_RATIO = 4.5; // WCAG AA 正文标准
 
@@ -123,13 +123,14 @@ function minimumAlpha(backdropLum, tintLum, targetLum) {
  */
 function pickTextColor(backdropRgb, hue, preferDark, accentHue) {
   const backdropLum = relativeLuminance(...backdropRgb);
+  // 背景主色相策略权重更高，让文字颜色明显跟随背景变化；分支色只做轻微倾向
   const strategies = [
-    { hue: hue + 180, bonus: 0.42, name: 'complementary' },
-    { hue: hue + 150, bonus: 0.26, name: 'split' },
-    { hue: hue + 210, bonus: 0.26, name: 'split' },
-    { hue: hue + 30, bonus: 0.2, name: 'analogous' },
-    { hue: hue - 30, bonus: 0.2, name: 'analogous' },
-    { hue: accentHue, bonus: 0.62, name: 'accent' },
+    { hue: hue + 180, bonus: 0.58, name: 'complementary' },
+    { hue: hue + 150, bonus: 0.4, name: 'split' },
+    { hue: hue + 210, bonus: 0.4, name: 'split' },
+    { hue: hue + 30, bonus: 0.34, name: 'analogous' },
+    { hue: hue - 30, bonus: 0.34, name: 'analogous' },
+    { hue: accentHue, bonus: 0.18, name: 'accent' },
     { hue: 0, saturation: 0, bonus: 0, name: 'neutral' },
   ];
 
@@ -139,17 +140,16 @@ function pickTextColor(backdropRgb, hue, preferDark, accentHue) {
 
   let best = null;
   for (const strategy of strategies) {
-    // 参考规范倾向中性标签：保留色相但压低饱和度，避免霓虹感
-    const saturation = strategy.saturation ?? (preferDark ? 0.26 : 0.32);
+    // 保持色彩可感知度，同时不过度霓虹
+    const saturation = strategy.saturation ?? (preferDark ? 0.42 : 0.48);
     for (const lightness of lightnessRange) {
       const rgb = strategy.saturation === 0
         ? hslToRgb(0, 0, preferDark ? lightness : lightness)
         : hslToRgb(strategy.hue, saturation, lightness);
       const ratio = contrastRatio(backdropLum, relativeLuminance(...rgb));
       if (ratio < TARGET_RATIO) continue;
-      // 对比度封顶到 8：达标后让色相和谐度有实际话语权，
-      // 避免一味选择近白/近黑，从而得到更有设计感的文字颜色。
-      const score = Math.min(ratio, 8) + strategy.bonus * 2.2;
+      // 对比度封顶到 5.5：达标后色相和谐度主导，文字颜色对背景变化更敏感
+      const score = Math.min(ratio, 5.5) + strategy.bonus * 2.2;
       if (!best || score > best.score) {
         best = { rgb, ratio, score, strategy: strategy.name, lightness };
       }
@@ -260,7 +260,7 @@ export class ContrastGuard {
     }
     document.body.classList.toggle(
       'on-light-bg',
-      relativeLuminance(...globalRgb) > 0.45
+      relativeLuminance(...globalRgb) > 0.33
     );
 
     for (const node of this.map.nodes.values()) {
@@ -268,12 +268,16 @@ export class ContrastGuard {
       if (!entry) continue;
 
       const screen = this.camera.toScreen(node.x, node.y, viewportW, viewportH);
-      // 节点 body 的 offsetWidth 是未缩放基准值，需乘上 CSS transform 的尺寸因子
+      // 使用创建时缓存的基准尺寸，避免每帧 offsetWidth 触发同步布局（拖动卡顿主因之一）
       const sizeFactor = this.nodeView.getSizeFactor(node.id);
-      const halfW = (entry.body.offsetWidth || 120) * sizeFactor * this.camera.zoom * 0.5;
-      const halfH = (entry.body.offsetHeight || 54) * sizeFactor * this.camera.zoom * 0.5;
+      const halfW = (entry.baseW || 120) * sizeFactor * this.camera.zoom * 0.5;
+      const halfH = (entry.baseH || 54) * sizeFactor * this.camera.zoom * 0.5;
+      // 9 点采样：中心 + 四角 + 四边中点，更敏锐捕捉局部背景色变化
       const samplePoints = [
-        [0, 0], [-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42],
+        [0, 0],
+        [-0.44, -0.44], [0, -0.44], [0.44, -0.44],
+        [-0.44, 0], [0.44, 0],
+        [-0.44, 0.44], [0, 0.44], [0.44, 0.44],
       ];
 
       let avg = [0, 0, 0];
@@ -299,7 +303,7 @@ export class ContrastGuard {
       const preferDark = alphaLightTint <= alphaDarkTint;
       const tint = preferDark ? LIGHT_TINT : DARK_TINT;
       let alpha = Math.min(alphaLightTint, alphaDarkTint);
-      alpha = Math.round(alpha * 25) / 25;
+      alpha = Math.round(alpha * 50) / 50; // 更细粒度，颜色/透明度变化更自然
 
       // 单击聚焦：额外提升着色浓度（不透明度），再次单击恢复
       if (node.focused) alpha = Math.min(0.95, alpha + 0.26);
