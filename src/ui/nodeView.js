@@ -140,6 +140,14 @@ export class NodeView {
     entry.root.classList.toggle('is-focused', focused);
   }
 
+  /** 当前节点的总尺寸因子（全局 × 单节点），供背景采样换算实际像素尺寸 */
+  getSizeFactor(id) {
+    const entry = this.elements.get(id);
+    const local = Number(entry?.root.style.getPropertyValue('--node-local')) || 1;
+    const global = Number(this.layer.style.getPropertyValue('--node-scale')) || 1;
+    return local * global;
+  }
+
   /** 实时更新单个节点的缩放（拖拽手柄时每帧调用，不走 sync 以免重建 DOM） */
   setNodeSize(id, size) {
     const entry = this.elements.get(id);

@@ -47,12 +47,16 @@ npm run build
 
 ### 节点材质与对比度自适应
 
-节点样式借鉴 [AnxForever/stylekit](https://github.com/AnxForever/stylekit/tree/dev/public/styles/liquid-glass) 的材质原则：
+节点样式按 Liquid Glass Style Reference 实现：
 
-- 约 1px 的**锥形渐变细高光边**（`conic-gradient` + mask），模拟玻璃厚度与边缘折光
-- **边缘折射层**：`feTurbulence` + `feDisplacementMap` SVG 滤镜作用于 `backdrop-filter`，配合径向遮罩只在边缘扭曲背景，中心保持清晰
-- 中心仅轻模糊（13px），保留背景纹理可辨识性；按压 110ms 轻压、释放 420ms 归位
-- 不支持 `backdrop-filter` 时退回实色
+- **设计令牌**：Paper `#F3F2ED`、Ink `#202929`、Deep Sea `#25414A`、Salt Mist `#E4EFEB`、Glint `#FFFFFF`、Focus `#557B79`；System UI 字体、400/500/600 字重、8px 间距、24px 卡片圆角
+- 约 1px 的**锥形渐变定向高光边**（`conic-gradient` + mask），模拟玻璃厚度
+- **边缘折射层**：`feTurbulence` + `feDisplacementMap` SVG 滤镜作用于 `backdrop-filter`，配合径向遮罩只在边缘约 8–24px 扭曲背景，中心完全平坦；`clip-path` 裁掉滤镜的矩形边界
+- 着色用 Salt Mist / Deep Sea Scene，分支身份仅用 2px 细色条表达，无霓虹描边或彩色辉光
+- 中心轻模糊（9px）仅作兼容回退；按压 110ms 轻压、拖拽轻微横向拉伸、释放约 420ms 弹性归位
+- 焦点用鼠尾草色 2px 清晰描边；支持 `prefers-reduced-motion` 与 `prefers-reduced-transparency`，不支持 `backdrop-filter` 时退回实色
+
+**缩放同步**：`--node-scale`（全局）× `--node-local`（单节点）合成唯一 `--size-factor`，由 `.node__body` 的 `transform` 统一驱动盒子、字体、边框与高光，二者严格同比平滑缩放；拖拽手柄时关闭过渡保证跟手。
 
 对比度与文字颜色由 `src/ui/contrast.js` 自动处理：
 

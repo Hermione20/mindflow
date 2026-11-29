@@ -13,8 +13,9 @@
 
 import { PALETTE } from '../config.js';
 
-const LIGHT_TINT = { rgb: [255, 255, 255], lum: 1 };
-const DARK_TINT = { rgb: [10, 24, 34], lum: 0.012 };
+// 取自 Liquid Glass Style Reference：Salt Mist / Deep Sea Scene
+const LIGHT_TINT = { rgb: [239, 245, 242], lum: 0.868 };
+const DARK_TINT = { rgb: [37, 65, 74], lum: 0.048 };
 
 const MIN_ALPHA = 0.08;
 const MAX_ALPHA = 0.9;
@@ -138,7 +139,8 @@ function pickTextColor(backdropRgb, hue, preferDark, accentHue) {
 
   let best = null;
   for (const strategy of strategies) {
-    const saturation = strategy.saturation ?? 0.5;
+    // 参考规范倾向中性标签：保留色相但压低饱和度，避免霓虹感
+    const saturation = strategy.saturation ?? (preferDark ? 0.26 : 0.32);
     for (const lightness of lightnessRange) {
       const rgb = strategy.saturation === 0
         ? hslToRgb(0, 0, preferDark ? lightness : lightness)
@@ -160,7 +162,7 @@ function pickTextColor(backdropRgb, hue, preferDark, accentHue) {
       for (const lightness of lightnessRange) {
         const rgb = strategy.saturation === 0
           ? hslToRgb(0, 0, lightness)
-          : hslToRgb(strategy.hue, strategy.saturation ?? 0.5, lightness);
+          : hslToRgb(strategy.hue, strategy.saturation ?? 0.28, lightness);
         const ratio = contrastRatio(backdropLum, relativeLuminance(...rgb));
         if (!best || ratio > best.ratio) best = { rgb, ratio, score: ratio, strategy: strategy.name, lightness };
       }
@@ -266,8 +268,10 @@ export class ContrastGuard {
       if (!entry) continue;
 
       const screen = this.camera.toScreen(node.x, node.y, viewportW, viewportH);
-      const halfW = (entry.body.offsetWidth || 120) * this.camera.zoom * 0.5;
-      const halfH = (entry.body.offsetHeight || 54) * this.camera.zoom * 0.5;
+      // 节点 body 的 offsetWidth 是未缩放基准值，需乘上 CSS transform 的尺寸因子
+      const sizeFactor = this.nodeView.getSizeFactor(node.id);
+      const halfW = (entry.body.offsetWidth || 120) * sizeFactor * this.camera.zoom * 0.5;
+      const halfH = (entry.body.offsetHeight || 54) * sizeFactor * this.camera.zoom * 0.5;
       const samplePoints = [
         [0, 0], [-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42],
       ];

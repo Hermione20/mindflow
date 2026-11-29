@@ -5,6 +5,21 @@
 /* ------------------------------------------------------------
    节点容器（JS 每帧写入 transform 定位，无 CSS 过渡）
    ------------------------------------------------------------ */
+
+/* 注册为数值型自定义属性，浏览器才能对缩放做插值动画。
+   --node-scale：设置面板全局滑块；--node-local：单节点手柄。
+   两者合成唯一尺寸因子，盒子 / 字体 / 边框 / 高光同步缩放。 */
+@property --node-scale {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+@property --node-local {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
 .node {
   position: absolute;
   top: 0;
@@ -12,14 +27,25 @@
   pointer-events: none;
   will-change: transform;
 }
+/* 拖拽手柄时即时跟手，避免 transform 过渡造成拖拽滞后 */
+.node.is-resizing .node__body {
+  transition: none !important;
+}
 
-/* 内层负责缩放 / 悬停弹性（与 position transform 解耦，避免冲突） */
+.node--root .node__body { --base-w: 176px; --base-h: 78px; }
+.node--d1   .node__body { --base-w: 148px; --base-h: 62px; }
+.node--d2   .node__body { --base-w: 128px; --base-h: 54px; }
+.node--d3   .node__body { --base-w: 112px; --base-h: 48px; }
+
 .node__body {
+  --size-factor: calc(var(--node-scale, 1) * var(--node-local, 1));
   position: relative;
-  transform: translate(-50%, -50%) scale(1);
+  width: var(--base-w);
+  height: var(--base-h);
+  transform: translate(-50%, -50%) scale(var(--size-factor));
   transform-origin: 50% 50%;
   transition:
-    transform 0.55s var(--ease-spring),
+    transform 0.42s var(--ease-spring), /* 释放后约 420ms 归位 */
     filter 0.4s var(--ease-smooth);
   cursor: grab;
   pointer-events: auto;
@@ -27,94 +53,69 @@
 }
 .node.is-dragging .node__body {
   cursor: grabbing;
-  transform: translate(-50%, -50%) scale(1.09);
-  filter: brightness(1.15);
+  transform: translate(-50%, -50%) scale(calc(var(--size-factor) * 1.06)) scaleX(1.03);
+  filter: brightness(1.1);
 }
 .node:hover .node__body {
-  transform: translate(-50%, -50%) scale(1.07);
+  transform: translate(-50%, -50%) scale(calc(var(--size-factor) * 1.04));
 }
 .node.is-selected .node__body {
-  transform: translate(-50%, -50%) scale(1.05);
+  transform: translate(-50%, -50%) scale(calc(var(--size-factor) * 1.03));
 }
 .node.is-selected:hover .node__body,
 .node.is-dragging:hover .node__body {
-  transform: translate(-50%, -50%) scale(1.1);
-}
-
-/* 节点尺寸 = 层级基准 × 全局缩放(--node-scale) × 单节点缩放(--node-local)
-   全局缩放由设置面板滑块控制，单节点缩放由右下角手柄拖拽控制 */
-.node--root .node__body { --base-w: 176px; --base-h: 78px; }
-.node--d1   .node__body { --base-w: 148px; --base-h: 62px; }
-.node--d2   .node__body { --base-w: 128px; --base-h: 54px; }
-.node--d3   .node__body { --base-w: 112px; --base-h: 48px; }
-.node__body {
-  width: calc(var(--base-w) * var(--node-scale, 1) * var(--node-local, 1));
-  height: calc(var(--base-h) * var(--node-scale, 1) * var(--node-local, 1));
-  transition:
-    transform 0.42s var(--ease-spring),   /* 释放后约 420ms 归位 */
-    filter 0.4s var(--ease-smooth),
-    width 0.35s var(--ease-spring),
-    height 0.35s var(--ease-spring);
+  transform: translate(-50%, -50%) scale(calc(var(--size-factor) * 1.06));
 }
 .node__body:active {
-  transform: translate(-50%, -50%) scale(0.98);
+  transform: translate(-50%, -50%) scale(calc(var(--size-factor) * 0.96));
   transition-duration: 0.11s; /* 按下约 110ms 轻压 */
 }
 
 /* ------------------------------------------------------------
    有机液态底层：变形的模糊色块
    ------------------------------------------------------------ */
+/* 中性柔和投影：静止时不形变、不发光（遵循规范：无彩虹边 / 无彩色辉光） */
 .node__blob {
   position: absolute;
-  inset: -8px;
-  border-radius: 42% 58% 55% 45% / 52% 44% 56% 48%;
-  background: radial-gradient(circle at 50% 45%, rgba(var(--node-rgb), 0.55), rgba(var(--node-rgb), 0.14) 65%, transparent 78%);
-  filter: blur(14px);
-  opacity: 0.55;
-  animation: blob-morph 9s ease-in-out infinite alternate;
-  transition: opacity 0.4s ease, transform 0.5s var(--ease-spring);
+  inset: -6px;
+  border-radius: var(--radius-cards);
+  background: rgba(19, 37, 41, 0.2);
+  filter: blur(18px);
+  opacity: 0;
+  transform: scale(0.96);
+  transition: opacity 0.42s var(--ease-spring), transform 0.42s var(--ease-spring);
   pointer-events: none;
 }
 .node:hover .node__blob,
-.node.is-selected .node__blob {
-  opacity: 0.95;
-  transform: scale(1.12);
-}
-.node--root .node__blob {
-  animation-duration: 6s;
+.node.is-selected .node__blob,
+.node.is-focused .node__blob {
+  opacity: 0.7;
+  transform: scale(1.02);
 }
 
-/* 光晕环 */
+/* 焦点环：鼠尾草色 2px 清晰描边，而非彩色光晕 */
 .node__halo {
   position: absolute;
   inset: -3px;
-  border-radius: inherit;
-  border: 1px solid rgba(var(--node-rgb), 0.45);
-  box-shadow:
-    0 0 18px rgba(var(--node-rgb), 0.32),
-    inset 0 0 18px rgba(var(--node-rgb), 0.14);
+  border-radius: var(--radius-cards);
+  border: 2px solid var(--color-focus);
+  box-shadow: 0 0 0 3px rgba(85, 123, 121, 0.18);
   opacity: 0;
-  transform: scale(0.9);
-  transition: opacity 0.4s ease, transform 0.5s var(--ease-spring);
+  transform: scale(0.97);
+  transition: opacity 0.3s ease, transform 0.42s var(--ease-spring);
   pointer-events: none;
 }
 .node.is-selected .node__halo,
 .node.is-focused .node__halo {
   opacity: 1;
   transform: scale(1);
-  animation: halo-breathe 2.8s ease-in-out infinite;
 }
-/* 单击聚焦：着色更浓、边缘更高光，状态由模型 focused 字段持续保留 */
+/* 单击聚焦：着色更浓，状态由模型 focused 字段持续保留 */
 .node.is-focused .node__body {
-  transform: translate(-50%, -50%) scale(1.06);
+  transform: translate(-50%, -50%) scale(calc(var(--size-factor) * 1.04));
 }
 .node.is-focused .node__surface {
-  border-color: rgba(255, 255, 255, 0.5);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.6),
-    inset 0 -10px 26px rgba(4, 4, 20, 0.2),
-    0 20px 48px rgba(0, 0, 0, 0.5),
-    0 0 60px rgba(var(--node-rgb), 0.55);
+  border-color: rgba(255, 255, 255, 0.52);
 }
 
 /* ------------------------------------------------------------
@@ -123,7 +124,7 @@
 .node__surface {
   position: absolute;
   inset: 0;
-  border-radius: 18px;
+  border-radius: var(--radius-cards);
   overflow: hidden;
   /* 着色由对比度算法动态注入：亮背景自动加深着色或改用深色文字 */
   background:
@@ -137,47 +138,57 @@
       rgba(var(--node-tint-rgb, 255, 255, 255), var(--node-tint-alpha, 0.12)),
       rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.12) * 0.45))
     );
-  /* 轻模糊：保留背景纹理可辨识性，折射集中在边缘（参考 Liquid Glass 材质原则） */
-  backdrop-filter: blur(13px) saturate(135%);
-  -webkit-backdrop-filter: blur(13px) saturate(135%);
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  /* 柔和模糊仅作兼容回退；真实折光由 .node__refraction 的 SVG 位移完成 */
+  backdrop-filter: blur(9px) saturate(120%);
+  -webkit-backdrop-filter: blur(9px) saturate(120%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.42),
-    inset 0 -10px 26px rgba(4, 4, 20, 0.28),
-    0 14px 34px rgba(0, 0, 0, 0.42),
-    0 0 34px rgba(var(--node-rgb), 0.22);
+    0 8px 24px rgba(19, 37, 41, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 0 14px;
-  transition: box-shadow 0.4s ease, border-color 0.4s ease;
+  gap: var(--spacing-4);
+  padding: 0 var(--spacing-16);
+  transition: box-shadow 0.42s var(--ease-smooth), border-color 0.3s ease;
+}
+/* 分支身份用极细的中性色条表达，不靠彩色辉光 */
+.node__surface::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 26%;
+  bottom: 26%;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: rgba(var(--node-rgb), 0.75);
+  opacity: 0.55;
+  pointer-events: none;
 }
 .node--root .node__surface {
-  border-radius: 24px;
   background:
     radial-gradient(
       130% 120% at 12% 0%,
-      rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.12) + 0.12)),
+      rgba(var(--node-tint-rgb, 239, 245, 242), calc(var(--node-tint-alpha, 0.12) + 0.1)),
       transparent 48%
     ),
-    linear-gradient(145deg, rgba(var(--node-rgb), 0.24), rgba(var(--node-tint-rgb, 255, 255, 255), var(--node-tint-alpha, 0.12)));
-  border-color: rgba(255, 255, 255, 0.4);
+    linear-gradient(
+      145deg,
+      rgba(var(--node-tint-rgb, 239, 245, 242), var(--node-tint-alpha, 0.12)),
+      rgba(37, 65, 74, calc(var(--node-tint-alpha, 0.12) * 0.5))
+    );
+  border-color: rgba(255, 255, 255, 0.38);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.55),
-    inset 0 -12px 30px rgba(4, 4, 20, 0.3),
-    0 18px 48px rgba(0, 0, 0, 0.5),
-    0 0 60px rgba(var(--node-rgb), 0.42);
+    0 16px 40px rgba(19, 37, 41, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 .node:hover .node__surface,
 .node.is-selected .node__surface {
-  border-color: rgba(255, 255, 255, 0.48);
+  border-color: rgba(255, 255, 255, 0.5);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.55),
-    inset 0 -10px 26px rgba(4, 4, 20, 0.24),
-    0 20px 44px rgba(0, 0, 0, 0.48),
-    0 0 52px rgba(var(--node-rgb), 0.5);
+    0 14px 34px rgba(19, 37, 41, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 
 .glass-filters {
@@ -197,20 +208,23 @@
   border-radius: inherit;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 24% 14%, rgba(255, 255, 255, 0.52), transparent 52%),
+    radial-gradient(ellipse at 24% 14%, rgba(255, 255, 255, 0.45), transparent 52%),
     linear-gradient(
       135deg,
-      rgba(var(--node-rgb), 0.34),
-      rgba(255, 255, 255, 0.05) 52%,
-      rgba(var(--node-rgb), 0.26)
+      rgba(228, 239, 235, 0.3),
+      rgba(255, 255, 255, 0.04) 52%,
+      rgba(37, 65, 74, 0.22)
     );
   -webkit-backdrop-filter: url(#liquid-refract) blur(2px);
   backdrop-filter: url(#liquid-refract) blur(2px);
   filter: url(#liquid-refract);
   transform: scale(1.018);
   opacity: 0.72;
-  -webkit-mask: radial-gradient(ellipse closest-side at 50% 50%, transparent 50%, rgba(0, 0, 0, 0.35) 72%, #000 100%);
-  mask: radial-gradient(ellipse closest-side at 50% 50%, transparent 50%, rgba(0, 0, 0, 0.35) 72%, #000 100%);
+  /* 裁掉 SVG 滤镜区域的矩形边界，只保留圆角内的折射 */
+  clip-path: inset(0 round var(--radius-cards));
+  /* 折射限定在约 8–24px 的边缘带内，中心完全平坦 */
+  -webkit-mask: radial-gradient(ellipse closest-side at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.4) 82%, #000 100%);
+  mask: radial-gradient(ellipse closest-side at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.4) 82%, #000 100%);
   transition: opacity 0.35s ease, transform 0.5s var(--ease-spring);
 }
 .node:hover .node__refraction,
@@ -236,7 +250,7 @@
 .node__rim {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
+  border-radius: var(--radius-cards);
   padding: 1px;
   pointer-events: none;
   z-index: 3;
@@ -262,7 +276,7 @@
 /* 不支持 backdrop-filter 时退回实色，保证可读性 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .node__surface {
-    background: rgba(12, 26, 36, 0.85) !important;
+    background: var(--surface-tinted-glass) !important;
   }
 }
 
@@ -272,13 +286,13 @@
   inset: 0;
   border-radius: inherit;
   background: radial-gradient(
-    circle 90px at var(--mx, 28%) var(--my, 18%),
-    rgba(255, 255, 255, 0.55),
-    rgba(255, 255, 255, 0.12) 38%,
+    circle 64px at var(--mx, 28%) var(--my, 18%),
+    rgba(255, 255, 255, 0.42),
+    rgba(255, 255, 255, 0.08) 38%,
     transparent 68%
   );
   mix-blend-mode: soft-light;
-  opacity: 0.85;
+  opacity: 0.4;
   pointer-events: none;
   transition: opacity 0.3s ease;
 }
@@ -306,9 +320,10 @@
   position: relative;
   z-index: 2;
   max-width: 100%;
-  font-size: calc(14px * var(--node-scale, 1) * var(--node-local, 1));
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-size: var(--text-body); /* 由 .node__body 的 transform 统一缩放 */
+  font-family: var(--font-sans);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: -0.01em;
   line-height: 1.35;
   text-align: center;
   /* 由对比度算法按背景亮度注入，保证 WCAG 4.5:1 */
@@ -323,12 +338,12 @@
   cursor: inherit;
 }
 .node--root .node__label {
-  font-size: calc(17px * var(--node-scale, 1) * var(--node-local, 1));
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-size: var(--text-body-lg);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.02em;
 }
-.node--d2 .node__label { font-size: calc(12.5px * var(--node-scale, 1) * var(--node-local, 1)); }
-.node--d3 .node__label { font-size: calc(11.5px * var(--node-scale, 1) * var(--node-local, 1)); }
+.node--d2 .node__label,
+.node--d3 .node__label { font-size: var(--text-label); }
 .node__label[contenteditable="true"] {
   white-space: normal;
   overflow: visible;
@@ -342,13 +357,15 @@
 .node__meta {
   position: relative;
   z-index: 2;
-  font-size: 9px;
-  letter-spacing: 0.16em;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.025em;
   text-transform: uppercase;
   color: var(--node-meta-color, rgba(255, 255, 255, 0.85));
   opacity: 0.85;
 }
-.node--root .node__meta { font-size: 9.5px; }
+.node--root .node__meta { font-size: var(--text-label); }
 
 /* 子节点数量角标 */
 .node__badge {
