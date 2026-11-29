@@ -136,6 +136,62 @@
           <p class="settings-tip">也可拖动选中节点右下角的 ◢ 手柄单独调整该节点。</p>
         </section>
 
+        <section class="settings-section" id="node-style-section">
+          <div class="settings-section__title">节点样式 · <span id="node-style-name">未选择</span></div>
+          <div id="node-style-empty" class="settings-tip">先单击一个节点，再调整它的专属液态玻璃材质。</div>
+          <div id="node-style-controls" hidden>
+            <div class="style-presets">
+              <button class="style-preset" data-style="clear">清透</button>
+              <button class="style-preset" data-style="frost">柔雾</button>
+              <button class="style-preset" data-style="dispersion">色散</button>
+              <button class="style-preset" data-style="capsule">胶囊</button>
+              <button class="style-preset" data-style="solid">实体</button>
+            </div>
+            <label class="settings-row settings-row--stack">
+              <span class="settings-row__label">文字策略</span>
+              <select id="ns-text-mode" class="text-input">
+                <option value="auto">自动（对比度优先）</option>
+                <option value="light">强制浅色</option>
+                <option value="dark">强制深色</option>
+                <option value="accent">分支强调色</option>
+              </select>
+            </label>
+            <label class="settings-row settings-row--stack">
+              <span class="settings-row__label">圆角 <b id="ns-radius-value">24px</b></span>
+              <input id="ns-radius" type="range" min="8" max="120" value="24" step="2" />
+            </label>
+            <label class="settings-row settings-row--stack">
+              <span class="settings-row__label">高光 light <b id="ns-light-value">65</b></span>
+              <input id="ns-light" type="range" min="0" max="100" value="65" />
+            </label>
+            <label class="settings-row settings-row--stack">
+              <span class="settings-row__label">折射 refraction <b id="ns-refraction-value">60</b></span>
+              <input id="ns-refraction" type="range" min="0" max="100" value="60" />
+            </label>
+            <label class="settings-row settings-row--stack">
+              <span class="settings-row__label">曲率 depth <b id="ns-depth-value">50</b></span>
+              <input id="ns-depth" type="range" min="0" max="100" value="50" />
+            </label>
+            <label class="settings-row settings-row--stack">
+              <span class="settings-row__label">色散 dispersion <b id="ns-dispersion-value">8</b></span>
+              <input id="ns-dispersion" type="range" min="0" max="100" value="8" />
+            </label>
+            <label class="settings-row settings-row--stack">
+              <span class="settings-row__label">柔雾 frost <b id="ns-frost-value">2</b></span>
+              <input id="ns-frost" type="range" min="0" max="100" value="2" />
+            </label>
+            <label class="settings-row settings-row--stack">
+              <span class="settings-row__label">边缘扩散 spread <b id="ns-spread-value">45</b></span>
+              <input id="ns-spread" type="range" min="0" max="100" value="45" />
+            </label>
+            <label class="settings-row settings-row--stack">
+              <span class="settings-row__label">着色浓度 <b id="ns-tint-value">1.0×</b></span>
+              <input id="ns-tint" type="range" min="0" max="200" value="100" step="5" />
+            </label>
+            <button id="ns-apply-all" class="style-apply-all">将此样式应用到所有节点</button>
+          </div>
+        </section>
+
         <section class="settings-section">
           <div class="settings-section__title">背景图</div>
           <div class="bg-presets">

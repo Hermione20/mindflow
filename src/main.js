@@ -11,6 +11,7 @@ import './styles/glass.css';
 import './styles/motion.css';
 
 import { MindMap } from './core/mindmap.js';
+import { STYLE_PRESETS } from './config.js';
 import { Camera, stepNode } from './core/physics.js';
 import { PHYSICS, PALETTE } from './config.js';
 import { NodeView } from './ui/nodeView.js';
@@ -68,6 +69,7 @@ class App {
     this.select(this.map.rootId);
     this.bindToolbar();
     this.bindSettings();
+    this.bindNodeStyle();
 
     this.lastTime = performance.now();
     this.lastContrastCheck = 0;
@@ -89,6 +91,7 @@ class App {
   select(id) {
     this.selectedId = id;
     this.nodeView.setSelected(id);
+    this.syncNodeStylePanel();
     if (!id) return;
     const node = this.map.getNode(id);
     if (!node) return;
@@ -258,6 +261,147 @@ class App {
           .map((b) => b.dataset.bg)
           .filter(Boolean)
       );
+    });
+  }
+
+  /** 每节点材质样式面板 */
+  bindNodeStyle() {
+    const fields = {
+      radius: 'ns-radius',
+      light: 'ns-light',
+      refraction: 'ns-refraction',
+      depth: 'ns-depth',
+      dispersion: 'ns-dispersion',
+      frost: 'ns-frost',
+      spread: 'ns-spread',
+      tintStrength: 'ns-tint',
+    };
+    const labels = {
+      radius: 'ns-radius-value',
+      light: 'ns-light-value',
+      refraction: 'ns-refraction-value',
+      depth: 'ns-depth-value',
+      dispersion: 'ns-dispersion-value',
+      frost: 'ns-frost-value',
+      spread: 'ns-spread-value',
+      tintStrength: 'ns-tint-value',
+    };
+
+    const updateFromField = (key, value) => {
+      const node = this.map.getNode(this.selectedId);
+      if (!node) return;
+      node.style[key] = key === 'tintStrength' ? value / 100 : value;
+      this.nodeView.applyStyle(node);
+      this.contrast.update(innerWidth, innerHeight);
+      const label = document.getElementById(labels[key]);
+      if (label) {
+        label.textContent = key === 'radius' ? `${value}px`
+          : key === 'tintStrength' ? `${(value / 100).toFixed(1)}×`
+          : String(value);
+      }
+      this.markActivePreset();
+    };
+
+    for (const [key, id] of Object.entries(fields)) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      el.addEventListener('input', (event) => updateFromField(key, Number(event.target.value)));
+    }
+
+    document.getElementById('ns-text-mode')?.addEventListener('change', (event) => {
+      const node = this.map.getNode(this.selectedId);
+      if (!node) return;
+      node.style.textMode = event.target.value;
+      this.contrast.update(innerWidth, innerHeight);
+    });
+
+    document.querySelectorAll('.style-preset').forEach((button) => {
+      button.addEventListener('click', () => {
+        const node = this.map.getNode(this.selectedId);
+        if (!node) return;
+        const preset = STYLE_PRESETS[button.dataset.style];
+        if (!preset) return;
+        node.style = { ...node.style, ...preset.style };
+        this.nodeView.applyStyle(node);
+        this.contrast.update(innerWidth, innerHeight);
+        this.syncNodeStylePanel();
+      });
+    });
+
+    document.getElementById('ns-apply-all')?.addEventListener('click', () => {
+      const source = this.map.getNode(this.selectedId);
+      if (!source) return;
+      for (const node of this.map.nodes.values()) {
+        node.style = { ...source.style };
+        this.nodeView.applyStyle(node);
+      }
+      this.contrast.update(innerWidth, innerHeight);
+    });
+  }
+
+  /** 同步面板显示到当前选中节点 */
+  syncNodeStylePanel() {
+    const node = this.map.getNode(this.selectedId);
+    const empty = document.getElementById('node-style-empty');
+    const controls = document.getElementById('node-style-controls');
+    const name = document.getElementById('node-style-name');
+    if (!empty || !controls) return;
+
+    if (!node) {
+      empty.hidden = false;
+      controls.hidden = true;
+      if (name) name.textContent = '未选择';
+      return;
+    }
+    empty.hidden = true;
+    controls.hidden = false;
+    if (name) name.textContent = node.text;
+
+    const s = node.style;
+    const values = {
+      'ns-radius': s.radius,
+      'ns-light': s.light,
+      'ns-refraction': s.refraction,
+      'ns-depth': s.depth,
+      'ns-dispersion': s.dispersion,
+      'ns-frost': s.frost,
+      'ns-spread': s.spread,
+      'ns-tint': Math.round((s.tintStrength ?? 1) * 100),
+    };
+    for (const [id, value] of Object.entries(values)) {
+      const el = document.getElementById(id);
+      if (el) el.value = value;
+    }
+    const labelValues = {
+      'ns-radius-value': `${s.radius}px`,
+      'ns-light-value': s.light,
+      'ns-refraction-value': s.refraction,
+      'ns-depth-value': s.depth,
+      'ns-dispersion-value': s.dispersion,
+      'ns-frost-value': s.frost,
+      'ns-spread-value': s.spread,
+      'ns-tint-value': `${(s.tintStrength ?? 1).toFixed(1)}×`,
+    };
+    for (const [id, value] of Object.entries(labelValues)) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = value;
+    }
+    const textMode = document.getElementById('ns-text-mode');
+    if (textMode) textMode.value = s.textMode ?? 'auto';
+    this.markActivePreset();
+  }
+
+  markActivePreset() {
+    const node = this.map.getNode(this.selectedId);
+    document.querySelectorAll('.style-preset').forEach((button) => {
+      const preset = STYLE_PRESETS[button.dataset.style];
+      if (!preset) return;
+      // 预设 key 与 appearance 不完全一致（色散=clear、胶囊=tinted），
+      // 因此逐字段比对，滑块改动后高亮也会正确消失
+      const match = !!node && Object.entries(preset.style).every(
+        ([key, value]) => node.style[key] === value
+      );
+      button.classList.toggle('is-active', match);
     });
   }
 

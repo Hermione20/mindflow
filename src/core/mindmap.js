@@ -5,7 +5,7 @@
  * 不接触任何 DOM，方便单独测试与复用。
  */
 
-import { PALETTE, SEED_DATA } from '../config.js';
+import { PALETTE, SEED_DATA, DEFAULT_NODE_STYLE } from '../config.js';
 
 let idCounter = 0;
 const nextId = () => `n${++idCounter}`;
@@ -43,7 +43,7 @@ export class MindMap {
   /* ----------------------------------------------------------
      创建 / 删除
      ---------------------------------------------------------- */
-  createNode({ text = '新想法', parentId = null, x = 0, y = 0, accentIndex = 0, depth = 0, size = 1 } = {}) {
+  createNode({ text = '新想法', parentId = null, x = 0, y = 0, accentIndex = 0, depth = 0, size = 1, style = null } = {}) {
     const node = {
       id: nextId(),
       text,
@@ -58,6 +58,7 @@ export class MindMap {
       angle: 0,                            // 布局方向，供子节点切线排布使用
       size,                                // 单节点缩放倍率（右下角手柄可调）
       focused: false,                      // 单击聚焦态：着色浓度提升且持续保留
+      style: { ...DEFAULT_NODE_STYLE, ...(style ?? {}) }, // 每节点独立材质样式
       collapsed: false,
       createdAt: performance.now(),
     };
@@ -196,6 +197,7 @@ export class MindMap {
         depth: n.depth,
         size: n.size,
         focused: n.focused,
+        style: n.style,
         x: Math.round(n.x),
         y: Math.round(n.y),
       })),
@@ -215,6 +217,7 @@ export class MindMap {
         depth: raw.depth ?? 0,
         size: raw.size ?? 1,
         focused: raw.focused ?? false,
+        style: { ...DEFAULT_NODE_STYLE, ...(raw.style ?? {}) },
         x: raw.x ?? 0,
         y: raw.y ?? 0,
         tx: raw.x ?? 0,

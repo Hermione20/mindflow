@@ -12,6 +12,48 @@ export const PALETTE = [
   { name: 'amber',  hex: '#FBBF24', rgb: '251, 191, 36' },
 ];
 
+/**
+ * 节点材质样式 — 参数对齐 StyleKit Liquid Glass
+ * appearance: clear(清透) / frost(柔雾) / tinted(着色) / solid(实体)
+ * light / refraction / depth / dispersion / frost / spread 均为 0–100
+ */
+export const DEFAULT_NODE_STYLE = {
+  appearance: 'clear',
+  radius: 24,
+  light: 65,
+  refraction: 60,
+  depth: 50,
+  dispersion: 8,
+  frost: 2,
+  spread: 45,
+  tintStrength: 1,   // 着色浓度倍率（算法结果的缩放）
+  textMode: 'auto',  // auto / light / dark / accent
+};
+
+/** 四种表面质感预设，对应 StyleKit showcase 的四种 finish */
+export const STYLE_PRESETS = {
+  clear: {
+    label: '清透玻璃',
+    style: { appearance: 'clear', radius: 24, light: 65, refraction: 62, depth: 40, dispersion: 0, frost: 2, spread: 52, tintStrength: 0.7, textMode: 'auto' },
+  },
+  frost: {
+    label: '柔雾玻璃',
+    style: { appearance: 'frost', radius: 24, light: 60, refraction: 30, depth: 45, dispersion: 0, frost: 14, spread: 55, tintStrength: 1.2, textMode: 'auto' },
+  },
+  dispersion: {
+    label: '色散边缘',
+    style: { appearance: 'clear', radius: 28, light: 72, refraction: 62, depth: 55, dispersion: 45, frost: 2, spread: 48, tintStrength: 0.7, textMode: 'auto' },
+  },
+  capsule: {
+    label: '柔性胶囊',
+    style: { appearance: 'tinted', radius: 999, light: 58, refraction: 45, depth: 50, dispersion: 0, frost: 6, spread: 50, tintStrength: 1.3, textMode: 'auto' },
+  },
+  solid: {
+    label: '实体阅读',
+    style: { appearance: 'solid', radius: 22, light: 30, refraction: 0, depth: 0, dispersion: 0, frost: 0, spread: 0, tintStrength: 1, textMode: 'dark' },
+  },
+};
+
 /** 弹簧物理参数：提高 stiffness 更“紧”，降低 damping 更“弹” */
 export const PHYSICS = {
   stiffness: 150,

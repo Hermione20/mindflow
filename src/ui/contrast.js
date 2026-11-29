@@ -107,11 +107,79 @@ function estimateGradientRGB(source) {
 
 /** 达到目标对比度所需的最小着色 alpha */
 function minimumAlpha(backdropLum, tintLum, targetLum) {
-  for (let a = MIN_ALPHA; a <= MAX_ALPHA + 0.001; a += 0.04) {
+  for (let a = MIN_ALPHA; a <= MAX_ALPHA + 0.001; a += 0.02) {
     const effective = backdropLum * (1 - a) + tintLum * a;
     if (contrastRatio(effective, targetLum) >= TARGET_RATIO) return a;
   }
   return MAX_ALPHA;
+}
+
+/**
+ * 第一性原理求解：在「字体清晰」与「背景可见」之间找最优解。
+ *
+ * 目标 = 对比度收益 − 遮盖惩罚
+ *   - 字体清晰：文字与「着色后底色」的 WCAG 对比度 ≥ 4.5，越高越好（封顶避免过冲）
+ *   - 背景可见：着色 alpha 越低越好（背景透出越多）；柔雾/实体按材质预期处理
+ *   - 强调用文字阴影补强对比，而不是一味加厚着色
+ */
+function optimizeSurface({ backdropRgb, hue, accentHue, accentHex, style, focused }) {
+  const appearance = style?.appearance ?? 'clear';
+  const tintStrength = style?.tintStrength ?? 1;
+  const textMode = style?.textMode ?? 'auto';
+
+  // 实体表面：固定纸白底 + 墨色字，不参与透明度优化
+  if (appearance === 'solid') {
+    return {
+      tint: { rgb: [252, 252, 250], lum: 0.98 },
+      alpha: 1,
+      textOverride: '#202929',
+      strategy: 'solid-ink',
+      ratio: 14,
+    };
+  }
+
+  const backdropLum = relativeLuminance(...backdropRgb);
+  const alphaLight = minimumAlpha(backdropLum, LIGHT_TINT.lum, 0.0175);
+  const alphaDark = minimumAlpha(backdropLum, DARK_TINT.lum, 0.947);
+  const preferDark = alphaLight <= alphaDark;
+  const tint = preferDark ? LIGHT_TINT : DARK_TINT;
+  const baseAlpha = Math.min(alphaLight, alphaDark);
+
+  // 材质对最低着色的影响：清透最省，柔雾/着色允许更高覆盖
+  const materialFloor = appearance === 'frost' ? 0.12 : appearance === 'tinted' ? 0.2 : 0.02;
+  let alpha = Math.max(baseAlpha, materialFloor) * tintStrength;
+
+  // 在候选 alpha 上做小范围搜索，选性价比最高者
+  let best = null;
+  for (let a = Math.max(MIN_ALPHA, alpha - 0.1); a <= Math.min(MAX_ALPHA, alpha + 0.16); a += 0.02) {
+    const effective = backdropRgb.map((v, i) => v * (1 - a) + tint.rgb[i] * a);
+    const candidate = pickTextColor(effective, hue, preferDark, accentHue);
+    // 对比度封顶 6，遮盖惩罚按 alpha 平方（越透越受奖励）
+    const clarity = Math.min(candidate.ratio, 6);
+    const visibility = 1 - Math.pow(a, 1.5);
+    const score = clarity * 0.62 + visibility * 1.45;
+    if (!best || score > best.score) best = { ...candidate, alpha: a, score, effective };
+  }
+
+  // textMode 强制覆盖
+  let text = best;
+  if (textMode === 'light' || textMode === 'dark') {
+    const forceDark = textMode === 'dark';
+    const forced = pickTextColor(best.effective, hue, forceDark, accentHue);
+    text = { ...forced, alpha: best.alpha, strategy: `forced-${textMode}` };
+  } else if (textMode === 'accent') {
+    text = { ...text, hex: accentHex ?? text.hex, strategy: 'accent' };
+  }
+
+  if (focused) text.alpha = Math.min(0.95, text.alpha + 0.24);
+
+  return {
+    tint,
+    alpha: Math.round(text.alpha * 50) / 50,
+    text,
+    strategy: text.strategy,
+    ratio: text.ratio,
+  };
 }
 
 /**
@@ -292,31 +360,37 @@ export class ContrastGuard {
       }
       if (this.tainted) avg = [18, 20, 36];
 
-      const backdropLum = relativeLuminance(...avg);
       const hsl = rgbToHsl(...avg);
       const accentHex = PALETTE[node.accentIndex % PALETTE.length].hex;
       const accentHue = rgbToHsl(...hexToRgb(accentHex)).h;
 
-      // 先用中性文字估算两套着色方案所需的最小 alpha
-      const alphaLightTint = minimumAlpha(backdropLum, LIGHT_TINT.lum, 0.0175);
-      const alphaDarkTint = minimumAlpha(backdropLum, DARK_TINT.lum, 0.947);
-      const preferDark = alphaLightTint <= alphaDarkTint;
-      const tint = preferDark ? LIGHT_TINT : DARK_TINT;
-      let alpha = Math.min(alphaLightTint, alphaDarkTint);
-      alpha = Math.round(alpha * 50) / 50; // 更细粒度，颜色/透明度变化更自然
+      // 第一性原理优化：字体清晰 × 背景可见，并尊重每节点材质设置
+      const optimized = optimizeSurface({
+        backdropRgb: avg,
+        hue: hsl.h,
+        accentHue,
+        accentHex,
+        style: node.style,
+        focused: node.focused,
+      });
 
-      // 单击聚焦：额外提升着色浓度（不透明度），再次单击恢复
-      if (node.focused) alpha = Math.min(0.95, alpha + 0.26);
-
-      // 着色后的实际底色，用于色彩候选评估
+      const text = optimized.text ?? {
+        hex: optimized.textOverride ?? '#202929',
+        rgb: hexToRgb(optimized.textOverride ?? '#202929'),
+        shadow: 'none',
+        ratio: optimized.ratio ?? 14,
+      };
+      const alpha = optimized.alpha;
+      const tint = optimized.tint;
       const effectiveRgb = avg.map((v, i) => v * (1 - alpha) + tint.rgb[i] * alpha);
-      const text = pickTextColor(effectiveRgb, hsl.h, preferDark, accentHue);
 
       // 元信息用同色相、略向底色靠拢的明度，保持整体色调统一
-      const metaHsl = rgbToHsl(...text.rgb);
+      const textRgb = hexToRgb(text.hex);
+      const metaHsl = rgbToHsl(...textRgb);
+      const preferDark = relativeLuminance(...textRgb) < 0.5;
       const metaLightness = preferDark
-        ? Math.min(0.72, metaHsl.l + 0.2)
-        : Math.max(0.28, metaHsl.l - 0.2);
+        ? Math.min(0.75, metaHsl.l + 0.18)
+        : Math.max(0.25, metaHsl.l - 0.18);
       const metaRgb = hslToRgb(metaHsl.h, metaHsl.s * 0.8, metaLightness);
 
       this.nodeView.setContrast(node.id, {
@@ -326,7 +400,7 @@ export class ContrastGuard {
         tintAlpha: alpha.toFixed(3),
         metaColor: `rgb(${metaRgb.join(', ')})`,
         contrastRatio: text.ratio,
-        strategy: text.strategy,
+        strategy: optimized.strategy ?? text.strategy,
       });
     }
   }

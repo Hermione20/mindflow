@@ -136,23 +136,23 @@ body.is-interacting .node__refraction {
 .node__surface {
   position: absolute;
   inset: 0;
-  border-radius: var(--radius-cards);
+  border-radius: var(--node-radius, var(--radius-cards));
   overflow: hidden;
-  /* 着色由对比度算法动态注入：亮背景自动加深着色或改用深色文字 */
+  /* 着色由对比度算法动态注入；tintStrength 让每个节点可自定义浓度 */
   background:
     radial-gradient(
       130% 120% at 10% 0%,
-      rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.12) + 0.09)),
+      rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1) + 0.03)),
       transparent 46%
     ),
     linear-gradient(
       145deg,
-      rgba(var(--node-tint-rgb, 255, 255, 255), var(--node-tint-alpha, 0.12)),
-      rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.12) * 0.45))
+      rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1))),
+      rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1) * 0.45))
     );
-  /* 常态完全透明：不做背景模糊，背景清晰可见；折光只发生在边缘折射层 */
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  /* 清透/色散：完全透明可见背景；柔雾：由节点 frost 参数决定轻模糊 */
+  backdrop-filter: blur(var(--node-frost, 0px)) saturate(120%);
+  -webkit-backdrop-filter: blur(var(--node-frost, 0px)) saturate(120%);
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow:
     0 8px 24px rgba(19, 37, 41, 0.26),
@@ -182,13 +182,13 @@ body.is-interacting .node__refraction {
   background:
     radial-gradient(
       130% 120% at 12% 0%,
-      rgba(var(--node-tint-rgb, 239, 245, 242), calc(var(--node-tint-alpha, 0.12) + 0.1)),
+      rgba(var(--node-tint-rgb, 239, 245, 242), calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1) + 0.08)),
       transparent 48%
     ),
     linear-gradient(
       145deg,
-      rgba(var(--node-tint-rgb, 239, 245, 242), var(--node-tint-alpha, 0.12)),
-      rgba(37, 65, 74, calc(var(--node-tint-alpha, 0.12) * 0.5))
+      rgba(var(--node-tint-rgb, 239, 245, 242), calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1))),
+      rgba(37, 65, 74, calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1) * 0.5))
     );
   border-color: rgba(255, 255, 255, 0.38);
   box-shadow:
@@ -230,20 +230,31 @@ body.is-interacting .node__refraction {
   -webkit-backdrop-filter: url(#liquid-refract) blur(2px);
   backdrop-filter: url(#liquid-refract) blur(2px);
   filter: url(#liquid-refract);
-  transform: scale(1.018);
-  opacity: 0.72;
+  transform: scale(calc(1 + var(--node-refraction, 0.6) * 0.03));
+  /* refraction 参数直接控制折射层强度 */
+  opacity: calc(var(--node-refraction, 0.6) * 0.9);
   /* 裁掉 SVG 滤镜区域的矩形边界，只保留圆角内的折射 */
-  clip-path: inset(0 round var(--radius-cards));
-  /* 折射限定在约 8–24px 的边缘带内，中心完全平坦 */
-  -webkit-mask: radial-gradient(ellipse closest-side at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.4) 82%, #000 100%);
-  mask: radial-gradient(ellipse closest-side at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.4) 82%, #000 100%);
+  clip-path: inset(0 round var(--node-radius, var(--radius-cards)));
+  /* spread 参数控制边缘带宽度：中心始终平坦 */
+  -webkit-mask: radial-gradient(
+    ellipse closest-side at 50% 50%,
+    transparent calc(72% - var(--node-spread, 0.45) * 20%),
+    rgba(0, 0, 0, 0.4) calc(86% - var(--node-spread, 0.45) * 8%),
+    #000 100%
+  );
+  mask: radial-gradient(
+    ellipse closest-side at 50% 50%,
+    transparent calc(72% - var(--node-spread, 0.45) * 20%),
+    rgba(0, 0, 0, 0.4) calc(86% - var(--node-spread, 0.45) * 8%),
+    #000 100%
+  );
   transition: opacity 0.35s ease, transform 0.5s var(--ease-spring);
 }
 .node:hover .node__refraction,
 .node.is-selected .node__refraction,
 .node.is-focused .node__refraction {
-  opacity: 0.95;
-  transform: scale(1.035);
+  opacity: calc(var(--node-refraction, 0.6) * 0.9 + 0.1);
+  transform: scale(calc(1 + var(--node-refraction, 0.6) * 0.03 + 0.012));
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .node__refraction {
@@ -262,18 +273,19 @@ body.is-interacting .node__refraction {
 .node__rim {
   position: absolute;
   inset: 0;
-  border-radius: var(--radius-cards);
+  border-radius: var(--node-radius, var(--radius-cards));
   padding: 1px;
   pointer-events: none;
   z-index: 3;
+  /* light 参数控制高光强度；depth 控制亮暗对比（曲率感） */
   background: conic-gradient(
     from var(--liquid-light-angle, -45deg),
-    rgba(255, 255, 255, 0.95),
-    rgba(255, 255, 255, 0.08) 20%,
-    rgba(255, 255, 255, 0.12) 44%,
-    rgba(255, 255, 255, 0.6) 56%,
-    rgba(255, 255, 255, 0.05) 74%,
-    rgba(255, 255, 255, 0.95)
+    rgba(255, 255, 255, calc(0.95 * var(--node-light, 0.65))),
+    rgba(255, 255, 255, 0.06) 20%,
+    rgba(255, 255, 255, calc(0.12 * var(--node-depth, 0.5))) 44%,
+    rgba(255, 255, 255, calc(0.6 * var(--node-light, 0.65))) 56%,
+    rgba(255, 255, 255, 0.04) 74%,
+    rgba(255, 255, 255, calc(0.95 * var(--node-light, 0.65)))
   );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -285,6 +297,47 @@ body.is-interacting .node__refraction {
 .node.is-selected .node__rim {
   --liquid-light-angle: 40deg;
 }
+/* ---------- 四种表面质感（对应 StyleKit showcase） ---------- */
+/* 柔雾：磨砂基底，适合复杂背景上承载信息 */
+.node[data-appearance="frost"] .node__surface {
+  background:
+    linear-gradient(145deg, rgba(228, 239, 235, 0.22), rgba(37, 65, 74, 0.12));
+}
+/* 着色：薄荷色半透明，适合短标签 */
+.node[data-appearance="tinted"] .node__surface {
+  background:
+    linear-gradient(145deg, rgba(239, 245, 242, 0.55), rgba(228, 239, 235, 0.4));
+}
+/* 实体：稳定阅读面，关闭折射 */
+.node[data-appearance="solid"] .node__surface {
+  background: var(--surface-solid-content) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 8px 24px rgba(19, 37, 41, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.node[data-appearance="solid"] .node__refraction,
+.node[data-appearance="solid"] .node__blob {
+  display: none;
+}
+/* 色散：边缘轻微 RGB 分离（通过双层错位的细高光表达，绝非彩虹描边） */
+.node[data-dispersion="high"] .node__rim::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(
+    from calc(var(--liquid-light-angle, -45deg) + 3deg),
+    rgba(120, 190, 255, 0.28),
+    transparent 18%,
+    transparent 70%,
+    rgba(255, 170, 210, 0.18)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
 /* 不支持 backdrop-filter 时退回实色，保证可读性 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .node__surface {

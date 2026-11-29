@@ -72,6 +72,7 @@ export class NodeView {
     const baseW = body.offsetWidth || 120;
     const baseH = body.offsetHeight || 54;
     this.elements.set(node.id, { root, body, label, resizeHandle, badge: null, baseW, baseH });
+    this.applyStyle(node);
 
     // 首次渲染位置，避免从 (0,0) 闪一下
     root.style.transform = `translate3d(${node.x}px, ${node.y}px, 0)`;
@@ -99,6 +100,7 @@ export class NodeView {
         entry.label.textContent = node.text;
       }
       entry.root.style.setProperty('--node-local', node.size ?? 1);
+      this.applyStyle(node);
 
       const count = this.map.getChildren(node.id).length;
       let badge = entry.badge;
@@ -141,6 +143,26 @@ export class NodeView {
     const entry = this.elements.get(id);
     if (!entry) return;
     entry.root.classList.toggle('is-focused', focused);
+  }
+
+  /** 将节点材质参数写入 CSS 变量（StyleKit Liquid Glass 参数体系） */
+  applyStyle(node) {
+    const entry = this.elements.get(node.id);
+    if (!entry) return;
+    const root = entry.root;
+    const s = node.style;
+    if (!s) return;
+
+    root.dataset.appearance = s.appearance ?? 'clear';
+    root.dataset.dispersion = (s.dispersion ?? 0) >= 20 ? 'high' : 'low';
+    root.style.setProperty('--node-radius', s.radius >= 900 ? '999px' : `${s.radius}px`);
+    root.style.setProperty('--node-light', String(s.light / 100));
+    root.style.setProperty('--node-refraction', String(s.refraction / 100));
+    root.style.setProperty('--node-depth', String(s.depth / 100));
+    root.style.setProperty('--node-dispersion', String(s.dispersion / 100));
+    root.style.setProperty('--node-frost', `${(s.frost / 100) * 22}px`);
+    root.style.setProperty('--node-spread', String(s.spread / 100));
+    root.style.setProperty('--node-tint-strength', String(s.tintStrength ?? 1));
   }
 
   /** 当前节点的总尺寸因子（全局 × 单节点），供背景采样换算实际像素尺寸 */
