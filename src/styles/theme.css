@@ -1,0 +1,500 @@
+/* ============================================================
+   theme.css — 设计变量 / 基础重置 / 环境背景 / 玻璃面板
+   ============================================================ */
+
+:root {
+  /* 色彩系统 */
+  --bg-deep: #06060f;
+  --bg-base: #0b0a1a;
+  --text: #f4f2ff;
+  --text-muted: rgba(228, 224, 255, 0.56);
+  --text-dim: rgba(228, 224, 255, 0.34);
+
+  --c-violet: #7c5cff;
+  --c-cyan: #22d3ee;
+  --c-pink: #f472b6;
+  --c-mint: #34d399;
+  --c-amber: #fbbf24;
+
+  /* 液态玻璃通用变量 */
+  --glass-fill: rgba(255, 255, 255, 0.065);
+  --glass-fill-strong: rgba(255, 255, 255, 0.11);
+  --glass-stroke: rgba(255, 255, 255, 0.16);
+  --glass-stroke-soft: rgba(255, 255, 255, 0.09);
+  --glass-blur: 22px;
+
+  --radius-lg: 22px;
+  --radius-md: 14px;
+  --radius-sm: 9px;
+
+  --shadow-panel: 0 18px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color-scheme: dark;
+  font-family: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont,
+    "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg-deep);
+  color: var(--text);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------
+   环境背景
+   ------------------------------------------------------------ */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 100% at 50% 0%, #17123a 0%, transparent 55%),
+    radial-gradient(100% 90% at 10% 100%, #0e2340 0%, transparent 60%),
+    linear-gradient(160deg, var(--bg-base), var(--bg-deep));
+}
+
+.orb {
+  position: absolute;
+  width: 46vw;
+  height: 46vw;
+  min-width: 420px;
+  min-height: 420px;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.42;
+  will-change: transform;
+  mix-blend-mode: screen;
+}
+
+.orb--1 {
+  top: -18%;
+  left: -10%;
+  background: radial-gradient(circle at 40% 40%, #7c5cff, transparent 68%);
+  animation: drift-1 24s ease-in-out infinite alternate;
+}
+.orb--2 {
+  bottom: -22%;
+  right: -8%;
+  background: radial-gradient(circle at 55% 45%, #22d3ee, transparent 68%);
+  animation: drift-2 30s ease-in-out infinite alternate;
+}
+.orb--3 {
+  top: 20%;
+  right: 8%;
+  width: 30vw;
+  height: 30vw;
+  background: radial-gradient(circle at 50% 50%, #f472b6, transparent 68%);
+  opacity: 0.28;
+  animation: drift-3 27s ease-in-out infinite alternate;
+}
+.orb--4 {
+  bottom: 6%;
+  left: 16%;
+  width: 28vw;
+  height: 28vw;
+  background: radial-gradient(circle at 50% 50%, #34d399, transparent 68%);
+  opacity: 0.22;
+  animation: drift-4 33s ease-in-out infinite alternate;
+}
+
+.ambient__grid {
+  position: absolute;
+  inset: -50%;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 64px 64px;
+  transform: perspective(600px) rotateX(6deg);
+  mask-image: radial-gradient(ellipse 60% 55% at 50% 50%, #000 20%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 50%, #000 20%, transparent 100%);
+}
+
+.ambient__grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.16;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+/* ------------------------------------------------------------
+   舞台
+   ------------------------------------------------------------ */
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  cursor: grab;
+  touch-action: none;
+}
+.stage.is-panning {
+  cursor: grabbing;
+}
+
+.link-layer,
+.node-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.node-layer {
+  overflow: visible;
+}
+
+/* ------------------------------------------------------------
+   鼠标柔光
+   ------------------------------------------------------------ */
+.cursor-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 460px;
+  height: 460px;
+  margin: -230px 0 0 -230px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(124, 92, 255, 0.13), rgba(34, 211, 238, 0.05) 40%, transparent 70%);
+  pointer-events: none;
+  z-index: 2;
+  mix-blend-mode: screen;
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.cursor-glow.is-visible {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------
+   通用液态玻璃面板
+   ------------------------------------------------------------ */
+.glass-panel {
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.035));
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  border: 1px solid var(--glass-stroke);
+  box-shadow: var(--shadow-panel);
+  border-radius: var(--radius-lg);
+  position: relative;
+  overflow: hidden;
+}
+.glass-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.42), transparent 38%, transparent 70%, rgba(255, 255, 255, 0.12));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+/* ------------------------------------------------------------
+   顶栏
+   ------------------------------------------------------------ */
+.topbar {
+  position: fixed;
+  z-index: 10;
+  top: 20px;
+  left: 24px;
+  right: 24px;
+  height: 66px;
+  padding: 0 18px 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand__mark {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px rgba(124, 92, 255, 0.25);
+}
+.brand__mark svg {
+  width: 26px;
+  height: 26px;
+}
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.brand__text strong {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: linear-gradient(90deg, #fff, #d9d2ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.brand__text small {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.topbar__right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-stroke-soft);
+  white-space: nowrap;
+}
+.status-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-mint);
+  box-shadow: 0 0 10px var(--c-mint);
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-stroke-soft);
+  transition: background 0.25s, transform 0.35s var(--ease-spring);
+}
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.13);
+  transform: translateY(-2px) scale(1.05);
+}
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ------------------------------------------------------------
+   底部工具栏
+   ------------------------------------------------------------ */
+.toolbar {
+  position: fixed;
+  z-index: 10;
+  bottom: 26px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 18px;
+}
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.25s, color 0.25s, transform 0.35s var(--ease-spring);
+}
+.tool-btn svg {
+  width: 17px;
+  height: 17px;
+}
+.tool-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  transform: translateY(-2px);
+}
+.tool-btn:active {
+  transform: translateY(0) scale(0.95);
+}
+.tool-btn--primary {
+  background: linear-gradient(135deg, rgba(124, 92, 255, 0.9), rgba(34, 211, 238, 0.75));
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(124, 92, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.tool-btn--primary:hover {
+  background: linear-gradient(135deg, rgba(124, 92, 255, 1), rgba(34, 211, 238, 0.9));
+  color: #fff;
+  box-shadow: 0 8px 26px rgba(124, 92, 255, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.toolbar__divider {
+  width: 1px;
+  height: 24px;
+  margin: 0 5px;
+  background: var(--glass-stroke-soft);
+}
+
+/* ------------------------------------------------------------
+   操作提示
+   ------------------------------------------------------------ */
+.hints {
+  position: fixed;
+  z-index: 9;
+  left: 24px;
+  bottom: 26px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-radius: 16px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.hints span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+kbd {
+  font-family: inherit;
+  font-size: 10px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--glass-stroke-soft);
+  color: rgba(255, 255, 255, 0.82);
+  min-width: 62px;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------
+   帮助弹窗
+   ------------------------------------------------------------ */
+.help-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 5, 15, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: fade-in 0.3s ease;
+}
+.help-overlay[hidden] {
+  display: none;
+}
+.help-card {
+  width: min(440px, calc(100vw - 40px));
+  padding: 30px 32px;
+  border-radius: 24px;
+}
+.help-card__close {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  border: 0;
+  background: transparent;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--text-muted);
+}
+.help-card h2 {
+  margin: 0 0 18px;
+  font-size: 20px;
+  font-weight: 650;
+}
+.help-card ul {
+  margin: 0;
+  padding-left: 4px;
+  list-style: none;
+  display: grid;
+  gap: 11px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.help-card li b {
+  color: var(--text);
+  font-weight: 600;
+}
+.help-card__note {
+  margin: 22px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--glass-stroke-soft);
+  font-size: 12px;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+/* ------------------------------------------------------------
+   响应式
+   ------------------------------------------------------------ */
+@media (max-width: 860px) {
+  .hints {
+    display: none;
+  }
+  .toolbar {
+    bottom: 16px;
+    max-width: calc(100vw - 24px);
+    overflow-x: auto;
+  }
+  .tool-btn span {
+    display: none;
+  }
+  .topbar {
+    left: 12px;
+    right: 12px;
+    top: 12px;
+  }
+  .status-pill {
+    display: none;
+  }
+}

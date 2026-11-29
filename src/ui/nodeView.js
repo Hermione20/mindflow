@@ -1,0 +1,158 @@
+/**
+ * nodeView.js — 节点 DOM 的创建、同步与逐帧渲染
+ *
+ * 分层策略：
+ *   外层 .node           → JS 每帧写 transform（世界坐标），无 CSS 过渡
+ *   内层 .node__body     → CSS 负责悬停 / 选中的弹性缩放
+ *   #node-layer          → 相机 transform（平移 + 缩放），每帧只写一次
+ */
+
+import { PALETTE } from '../config.js';
+import { floatOffset } from '../core/physics.js';
+
+const DEPTH_TAG = ['CORE', 'BRANCH', 'IDEA', 'SPARK'];
+
+export class NodeView {
+  constructor(map, layer) {
+    this.map = map;
+    this.layer = layer;
+    /** @type {Map<string, {root: HTMLElement, body: HTMLElement, label: HTMLElement, badge: HTMLElement}>} */
+    this.elements = new Map();
+    this.selectedId = null;
+  }
+
+  /** 为一个模型节点创建 DOM */
+  create(node) {
+    const root = document.createElement('div');
+    const depthClass = node.depth === 0 ? 'root' : `d${Math.min(node.depth, 3)}`;
+    root.className = `node node--${depthClass} is-birth`;
+    root.dataset.id = node.id;
+
+    const color = PALETTE[node.accentIndex % PALETTE.length];
+    root.style.setProperty('--node-rgb', color.rgb);
+    root.style.setProperty('--node-accent', color.hex);
+
+    root.innerHTML = `
+      <div class="node__body">
+        <div class="node__blob"></div>
+        <div class="node__halo"></div>
+        <div class="node__surface">
+          <div class="node__specular"></div>
+          <div class="node__label"></div>
+          <div class="node__meta">${DEPTH_TAG[Math.min(node.depth, 3)]}</div>
+        </div>
+      </div>
+    `;
+
+    const body = root.querySelector('.node__body');
+    const label = root.querySelector('.node__label');
+    label.textContent = node.text;
+
+    // 镜面高光跟随鼠标：写入 CSS 变量，由 CSS 渐变消费
+    body.addEventListener('pointermove', (event) => {
+      const rect = body.getBoundingClientRect();
+      const mx = ((event.clientX - rect.left) / rect.width) * 100;
+      const my = ((event.clientY - rect.top) / rect.height) * 100;
+      body.style.setProperty('--mx', `${mx.toFixed(1)}%`);
+      body.style.setProperty('--my', `${my.toFixed(1)}%`);
+    });
+
+    // 诞生动画结束后移除标记，避免影响后续悬停缩放
+    root.addEventListener('animationend', (event) => {
+      if (event.animationName === 'node-birth') root.classList.remove('is-birth');
+    });
+
+    this.layer.appendChild(root);
+    this.elements.set(node.id, { root, body, label, badge: null });
+
+    // 首次渲染位置，避免从 (0,0) 闪一下
+    root.style.transform = `translate3d(${node.x}px, ${node.y}px, 0)`;
+    return root;
+  }
+
+  /** 带退场动画销毁 */
+  destroy(id) {
+    const entry = this.elements.get(id);
+    if (!entry) return;
+    entry.root.classList.add('is-death');
+    this.elements.delete(id);
+    setTimeout(() => entry.root.remove(), 360);
+  }
+
+  /** 对齐模型与 DOM：新增 / 删除 / 文本与角标更新 */
+  sync() {
+    for (const node of this.map.nodes.values()) {
+      let entry = this.elements.get(node.id);
+      if (!entry) {
+        this.create(node);
+        entry = this.elements.get(node.id);
+      }
+      if (entry.label.textContent !== node.text && document.activeElement !== entry.label) {
+        entry.label.textContent = node.text;
+      }
+
+      const count = this.map.getChildren(node.id).length;
+      let badge = entry.badge;
+      if (count > 0) {
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'node__badge';
+          entry.body.appendChild(badge);
+          entry.badge = badge;
+        }
+        badge.textContent = count;
+      } else if (badge) {
+        badge.remove();
+        entry.badge = null;
+      }
+    }
+
+    for (const id of [...this.elements.keys()]) {
+      if (!this.map.getNode(id)) this.destroy(id);
+    }
+    this.setSelected(this.selectedId);
+  }
+
+  /** 设置选中态 */
+  setSelected(id) {
+    this.selectedId = id;
+    for (const [nodeId, entry] of this.elements) {
+      entry.root.classList.toggle('is-selected', nodeId === id);
+    }
+  }
+
+  /** 将节点文字切换为可编辑状态 */
+  setEditing(id, on) {
+    const entry = this.elements.get(id);
+    if (!entry) return;
+    entry.label.contentEditable = on ? 'true' : 'false';
+    if (on) {
+      entry.label.focus();
+      // 选中全部文字，输入即替换
+      const range = document.createRange();
+      range.selectNodeContents(entry.label);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+  }
+
+  /** 每帧渲染：相机 transform + 各节点世界坐标 + 漂浮偏移 */
+  render(camera, now, width, height) {
+    this.layer.style.transform =
+      `translate(${width / 2 + camera.x}px, ${height / 2 + camera.y}px) scale(${camera.zoom})`;
+
+    for (const node of this.map.nodes.values()) {
+      const entry = this.elements.get(node.id);
+      if (!entry) continue;
+      const fy = floatOffset(node, now);
+      entry.root.style.transform =
+        `translate3d(${node.x.toFixed(2)}px, ${(node.y + fy).toFixed(2)}px, 0)`;
+    }
+  }
+
+  /** 获取节点 DOM，用于涟漪定位等特效 */
+  getElement(id) {
+    return this.elements.get(id)?.root ?? null;
+  }
+}

@@ -1,0 +1,266 @@
+/**
+ * mindmap.js — 脑图数据模型
+ *
+ * 职责：维护节点树、增删改查、辐射状布局计算、序列化。
+ * 不接触任何 DOM，方便单独测试与复用。
+ */
+
+import { PALETTE, SEED_DATA } from '../config.js';
+
+let idCounter = 0;
+const nextId = () => `n${++idCounter}`;
+
+export class MindMap {
+  constructor() {
+    /** @type {Map<string, object>} */
+    this.nodes = new Map();
+    this.rootId = null;
+  }
+
+  /* ----------------------------------------------------------
+     基础查询
+     ---------------------------------------------------------- */
+  getNode(id) {
+    return this.nodes.get(id) ?? null;
+  }
+
+  getChildren(id) {
+    const result = [];
+    for (const node of this.nodes.values()) {
+      if (node.parentId === id) result.push(node);
+    }
+    return result;
+  }
+
+  getDescendants(id, out = []) {
+    for (const child of this.getChildren(id)) {
+      out.push(child);
+      this.getDescendants(child.id, out);
+    }
+    return out;
+  }
+
+  /* ----------------------------------------------------------
+     创建 / 删除
+     ---------------------------------------------------------- */
+  createNode({ text = '新想法', parentId = null, x = 0, y = 0, accentIndex = 0, depth = 0 } = {}) {
+    const node = {
+      id: nextId(),
+      text,
+      parentId,
+      depth,
+      accentIndex,
+      // 物理状态
+      x, y,           // 当前位置
+      tx: x, ty: y,   // 目标位置（布局计算得到）
+      vx: 0, vy: 0,   // 速度
+      phase: Math.random() * Math.PI * 2, // 漂浮相位，避免同步
+      angle: 0,                            // 布局方向，供子节点切线排布使用
+      collapsed: false,
+      createdAt: performance.now(),
+    };
+    this.nodes.set(node.id, node);
+    if (!this.rootId) this.rootId = node.id;
+    return node;
+  }
+
+  /**
+   * 给 parentId 添加子节点。若 parentId 为 null，则添加一个根节点。
+   */
+  addNode(parentId, text = '新想法') {
+    const parent = parentId ? this.getNode(parentId) : null;
+    if (parentId && !parent) return null;
+
+    let accentIndex = 0;
+    if (parent) {
+      const siblings = this.getChildren(parentId);
+      // 一级分支按兄弟序号分配颜色，更深层级继承父级颜色
+      accentIndex = parent.depth === 0
+        ? siblings.length % PALETTE.length
+        : parent.accentIndex;
+    }
+
+    // 新节点先出现在父节点附近，随后由弹簧“长”到目标位置
+    const node = this.createNode({
+      text,
+      parentId,
+      accentIndex,
+      depth: parent ? parent.depth + 1 : 0,
+      x: parent ? parent.x : 0,
+      y: parent ? parent.y : 0,
+    });
+
+    if (parent) parent.collapsed = false;
+    this.layout();
+    return node;
+  }
+
+  removeNode(id) {
+    const node = this.getNode(id);
+    if (!node || node.id === this.rootId) return [];
+
+    const ids = [id, ...this.getDescendants(id).map((n) => n.id)];
+    for (const target of ids) this.nodes.delete(target);
+    this.layout();
+    return ids;
+  }
+
+  updateText(id, text) {
+    const node = this.getNode(id);
+    if (!node) return;
+    node.text = text.trim() || '未命名';
+  }
+
+  /* ----------------------------------------------------------
+     辐射状布局
+     ---------------------------------------------------------- */
+  /**
+   * 两级布局策略：
+   *   一级分支 → 按“子树叶子数”分配椭圆圆周扇区，叶子多的分支占更宽角度；
+   *   更深层   → 沿父节点外向的切线方向等距排布，避免兄弟节点互相挤压。
+   * 只修改 tx / ty，不碰当前位置，弹簧会自然把节点送到新目标。
+   */
+  layout() {
+    const root = this.getNode(this.rootId);
+    if (!root) return;
+
+    root.tx = 0;
+    root.ty = 0;
+    root.angle = -Math.PI / 2;
+
+    const leafCount = (node) => {
+      const kids = this.getChildren(node.id);
+      if (kids.length === 0 || node.collapsed) return 1;
+      return kids.reduce((sum, kid) => sum + leafCount(kid), 0);
+    };
+
+    // 一级分支：椭圆环
+    const branches = root.collapsed ? [] : this.getChildren(root.id);
+    if (branches.length) {
+      const total = branches.reduce((sum, kid) => sum + leafCount(kid), 0);
+      let cursor = -Math.PI / 2; // 从正上方开始顺时针
+      for (const kid of branches) {
+        const share = (Math.PI * 2) * (leafCount(kid) / total);
+        const mid = cursor + share / 2;
+        kid.angle = mid;
+        kid.depth = 1;
+        kid.tx = Math.cos(mid) * 320;
+        kid.ty = Math.sin(mid) * 195;
+        this.placeTangentially(kid);
+        cursor += share;
+      }
+    }
+  }
+
+  /** 沿父节点外向切线等距排布子节点，并递归处理更深层级 */
+  placeTangentially(parent) {
+    const kids = parent.collapsed ? [] : this.getChildren(parent.id);
+    if (!kids.length) return;
+
+    const isDeep = parent.depth >= 2;
+    const radius = isDeep ? { x: 190, y: 108 } : { x: 215, y: 122 };
+    const angle = parent.angle;
+    const spacing = isDeep ? 128 : 155;
+
+    // 椭圆切线（单位向量），让兄弟节点沿“垂直于射线”的方向散开
+    let tangentX = -radius.x * Math.sin(angle);
+    let tangentY = radius.y * Math.cos(angle);
+    const length = Math.hypot(tangentX, tangentY) || 1;
+    tangentX /= length;
+    tangentY /= length;
+
+    kids.forEach((kid, index) => {
+      const offset = (index - (kids.length - 1) / 2) * spacing;
+      kid.angle = angle;
+      kid.depth = parent.depth + 1;
+      kid.tx = parent.tx + Math.cos(angle) * radius.x + tangentX * offset;
+      kid.ty = parent.ty + Math.sin(angle) * radius.y + tangentY * offset;
+      this.placeTangentially(kid);
+    });
+  }
+
+  /* ----------------------------------------------------------
+     序列化
+     ---------------------------------------------------------- */
+  toJSON() {
+    return {
+      version: 1,
+      rootId: this.rootId,
+      nodes: [...this.nodes.values()].map((n) => ({
+        id: n.id,
+        text: n.text,
+        parentId: n.parentId,
+        accentIndex: n.accentIndex,
+        depth: n.depth,
+        x: Math.round(n.x),
+        y: Math.round(n.y),
+      })),
+    };
+  }
+
+  static fromJSON(data) {
+    const map = new MindMap();
+    if (!data || !Array.isArray(data.nodes)) return map;
+
+    for (const raw of data.nodes) {
+      map.nodes.set(raw.id, {
+        id: raw.id,
+        text: raw.text,
+        parentId: raw.parentId,
+        accentIndex: raw.accentIndex ?? 0,
+        depth: raw.depth ?? 0,
+        x: raw.x ?? 0,
+        y: raw.y ?? 0,
+        tx: raw.x ?? 0,
+        ty: raw.y ?? 0,
+        vx: 0,
+        vy: 0,
+        phase: Math.random() * Math.PI * 2,
+        angle: 0,
+        collapsed: raw.collapsed ?? false,
+        createdAt: performance.now() - 1000,
+      });
+    }
+    map.rootId = data.rootId ?? data.nodes[0]?.id ?? null;
+    map.layout();
+    return map;
+  }
+
+  /* ----------------------------------------------------------
+     演示数据
+     ---------------------------------------------------------- */
+  static seed() {
+    const map = new MindMap();
+    const root = map.createNode({
+      text: SEED_DATA.root,
+      accentIndex: 0,
+      x: 0,
+      y: 0,
+    });
+
+    SEED_DATA.branches.forEach((branch, index) => {
+      const parent = map.createNode({
+        text: branch.text,
+        parentId: root.id,
+        accentIndex: index % PALETTE.length,
+        depth: 1,
+      });
+      branch.children.forEach((label) => {
+        map.createNode({
+          text: label,
+          parentId: parent.id,
+          accentIndex: parent.accentIndex,
+          depth: 2,
+        });
+      });
+    });
+
+    map.layout();
+    // 让初始状态直接到位，避免开场所有节点从原点炸开
+    for (const node of map.nodes.values()) {
+      node.x = node.tx;
+      node.y = node.ty;
+    }
+    return map;
+  }
+}

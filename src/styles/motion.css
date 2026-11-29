@@ -1,0 +1,101 @@
+/* ============================================================
+   motion.css — 所有关键帧动画集中管理，方便调节“灵动感”
+   ============================================================ */
+
+/* --- 环境色球缓慢漂移 --- */
+@keyframes drift-1 {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(8vw, 6vh, 0) scale(1.12); }
+  100% { transform: translate3d(-4vw, 12vh, 0) scale(0.94); }
+}
+@keyframes drift-2 {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(-10vw, -8vh, 0) scale(1.16); }
+  100% { transform: translate3d(6vw, -14vh, 0) scale(0.92); }
+}
+@keyframes drift-3 {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-12vw, 14vh, 0) scale(1.2); }
+}
+@keyframes drift-4 {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(14vw, -10vh, 0) scale(1.15); }
+}
+
+/* --- 状态指示点 --- */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.45; transform: scale(0.8); }
+}
+
+/* --- 节点底层有机形变（液态感关键） --- */
+@keyframes blob-morph {
+  0%   { border-radius: 42% 58% 55% 45% / 52% 44% 56% 48%; transform: rotate(0deg) scale(1); }
+  33%  { border-radius: 58% 42% 38% 62% / 45% 58% 42% 55%; transform: rotate(5deg) scale(1.06); }
+  66%  { border-radius: 48% 52% 62% 38% / 60% 40% 58% 42%; transform: rotate(-4deg) scale(0.96); }
+  100% { border-radius: 55% 45% 48% 52% / 40% 56% 44% 60%; transform: rotate(3deg) scale(1.03); }
+}
+
+/* --- 选中光晕呼吸 --- */
+@keyframes halo-breathe {
+  0%, 100% { opacity: 0.75; transform: scale(1); }
+  50%      { opacity: 1; transform: scale(1.035); }
+}
+
+/* --- 连接线流动虚线 --- */
+@keyframes dash-flow {
+  to { stroke-dashoffset: -40; }
+}
+
+/* --- 涟漪扩散 --- */
+@keyframes ripple-out {
+  0%   { transform: scale(0.4); opacity: 0.95; border-width: 3px; }
+  70%  { opacity: 0.35; }
+  100% { transform: scale(9); opacity: 0; border-width: 0.5px; }
+}
+
+/* --- 粒子爆发 --- */
+@keyframes spark-fly {
+  0%   { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; }
+}
+
+/* --- 节点诞生：弹性弹出 --- */
+@keyframes node-birth {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.15); }
+  55%  { opacity: 1; transform: translate(-50%, -50%) scale(1.16); }
+  75%  { transform: translate(-50%, -50%) scale(0.94); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+
+/* --- 节点消失：收缩 --- */
+@keyframes node-death {
+  0%   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.2); }
+}
+
+/* 诞生动画加在 body 上，与 JS 定位 transform 分层 */
+.node.is-birth .node__body {
+  animation: node-birth 0.72s var(--ease-spring) both;
+}
+.node.is-death .node__body {
+  animation: node-death 0.34s ease-in forwards;
+  pointer-events: none;
+}
+
+/* --- 淡入 --- */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* --- 减少动态偏好 --- */
+@media (prefers-reduced-motion: reduce) {
+  .orb,
+  .node__blob,
+  .link__flow,
+  .status-pill__dot,
+  .node.is-selected .node__halo {
+    animation: none !important;
+  }
+}
