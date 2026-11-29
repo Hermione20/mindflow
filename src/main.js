@@ -82,6 +82,7 @@ class App {
     this.bindToolbar();
     this.bindSettings();
     this.bindNodeStyle();
+    this.syncCollapseButtons();
 
     this.lastTime = performance.now();
     this.lastContrastCheck = 0;
@@ -160,6 +161,103 @@ class App {
     this.contrast.update(innerWidth, innerHeight);
   }
 
+  /* ----------------------------------------------------------
+     多级收起 / 展开
+     ---------------------------------------------------------- */
+  /** 收起或展开某节点的整棵子树（连带所有层级的后代） */
+  toggleCollapse(id) {
+    const node = this.map.getNode(id);
+    if (!node || this.map.getChildren(id).length === 0) return;
+    if (!this.map.toggleCollapsed(id)) return;
+    this.afterCollapseChange();
+    this.effects.ripple(node.x, node.y, PALETTE[node.accentIndex % PALETTE.length].rgb);
+  }
+
+  /** 一次收起 / 展开所有主枝（根节点始终保留） */
+  toggleCollapseAll() {
+    const anyExpanded = [...this.map.nodes.values()].some(
+      (n) => n.depth > 0 && this.map.getChildren(n.id).length > 0 && !n.collapsed
+    );
+    if (!this.map.setBranchesCollapsed(anyExpanded)) return;
+    this.afterCollapseChange();
+    this.fitView();
+  }
+
+  /** 只保留前 levels 层：1 = 仅根节点，2 = 根 + 主枝，3 = 全部 */
+  setVisibleLevels(levels) {
+    this.map.setVisibleLevels(levels);
+    this.afterCollapseChange();
+    this.fitView();
+  }
+
+  /** 全局收起 / 展开后，把可见内容重新框进视野 */
+  fitView() {
+    const visible = [...this.map.nodes.values()].filter((n) => this.map.isVisible(n.id));
+    if (!visible.length) return;
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const node of visible) {
+      const halfW = 132 * (node.size ?? 1);
+      const halfH = 62 * (node.size ?? 1);
+      minX = Math.min(minX, node.tx - halfW);
+      maxX = Math.max(maxX, node.tx + halfW);
+      minY = Math.min(minY, node.ty - halfH);
+      maxY = Math.max(maxY, node.ty + halfH);
+    }
+
+    const padX = 150, padY = 140;
+    const spanX = (maxX - minX) + padX * 2;
+    const spanY = (maxY - minY) + padY * 2;
+    const zoom = Math.min(1.12, Math.max(0.45, Math.min(innerWidth / spanX, innerHeight / spanY)));
+    this.camera.tzoom = zoom;
+    this.camera.tx = -((minX + maxX) / 2) * zoom;
+    // 上下都有工具栏，重心略向下让出顶部空间
+    this.camera.ty = -((minY + maxY) / 2) * zoom + 16;
+  }
+
+  afterCollapseChange() {
+    // 选中节点被自己或祖先收起时，把选择上移到最近的可见祖先
+    const selected = this.map.getNode(this.selectedId);
+    if (selected && !this.map.isVisible(selected.id)) {
+      let cursor = selected.parentId ? this.map.getNode(selected.parentId) : null;
+      while (cursor && !this.map.isVisible(cursor.id)) {
+        cursor = cursor.parentId ? this.map.getNode(cursor.parentId) : null;
+      }
+      this.select(cursor ? cursor.id : this.map.rootId);
+    }
+    this.sync();
+    this.syncCollapseButtons();
+    this.refreshContrast();
+  }
+
+  /** 工具栏按钮文案与层级按钮高亮跟随当前状态 */
+  syncCollapseButtons() {
+    const anyExpanded = [...this.map.nodes.values()].some(
+      (n) => n.depth > 0 && this.map.getChildren(n.id).length > 0 && !n.collapsed
+    );
+    const label = document.getElementById('btn-collapse-label');
+    if (label) label.textContent = anyExpanded ? '收起分支' : '展开分支';
+    document.getElementById('btn-collapse')?.classList.toggle('is-active', !anyExpanded);
+
+    const visibleLevels = this.currentVisibleLevels();
+    for (const level of [1, 2, 3]) {
+      document.getElementById(`btn-level-${level}`)?.classList.toggle('is-active', visibleLevels === level);
+    }
+  }
+
+  /** 推算当前「完整可见」的层数，用于层级按钮高亮 */
+  currentVisibleLevels() {
+    for (let level = 1; level <= 4; level += 1) {
+      const fits = [...this.map.nodes.values()].every((n) => {
+        const hasKids = this.map.getChildren(n.id).length > 0;
+        if (!hasKids) return true;
+        return n.depth >= level - 1 ? n.collapsed : !n.collapsed;
+      });
+      if (fits) return level;
+    }
+    return 0;
+  }
+
   /** 连接线显示 / 隐藏（快捷键 H） */
   toggleLinks() {
     this.linksVisible = !this.linksVisible;
@@ -197,6 +295,7 @@ class App {
     on('btn-layout', () => this.relayout());
     on('btn-focus', () => this.focus());
     on('btn-toggle-links', () => this.toggleLinks());
+    on('btn-collapse', () => this.toggleCollapseAll());
     on('btn-export', () => this.exportJSON());
 
     const overlay = document.getElementById('help-overlay');
@@ -229,6 +328,11 @@ class App {
       document.getElementById('help-overlay').hidden = true;
     });
     on('btn-settings-close', 'click', () => { panel.hidden = true; });
+
+    // 层级收起：1 = 仅根节点，2 = 根 + 主枝，3 = 全部展开
+    for (const level of [1, 2, 3]) {
+      on(`btn-level-${level}`, 'click', () => this.setVisibleLevels(level));
+    }
 
     // 连接线
     on('set-links', 'change', (event) => {

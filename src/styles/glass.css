@@ -148,8 +148,8 @@ body.is-interacting .node__refraction {
   background:
     linear-gradient(
       152deg,
-      rgba(var(--node-tint-rgb, 150, 158, 168), calc(var(--node-tint-alpha, 0.12) * var(--node-tint-strength, 1) * 1.12)),
-      rgba(var(--node-tint-rgb, 150, 158, 168), calc(var(--node-tint-alpha, 0.12) * var(--node-tint-strength, 1) * 0.8))
+      rgba(var(--node-tint-rgb, 150, 158, 168), calc(var(--node-tint-alpha, 0.08) * var(--node-tint-strength, 1) * 1)),
+      rgba(var(--node-tint-rgb, 150, 158, 168), calc(var(--node-tint-alpha, 0.08) * var(--node-tint-strength, 1) * 0.7))
     );
   /* 背景优先：默认不做任何模糊与调色，框内即原始像素；
      只有玩家把 frost 调高时才启用柔雾（柔雾预设） */
@@ -185,8 +185,8 @@ body.is-interacting .node__refraction {
   background:
     linear-gradient(
       152deg,
-      rgba(var(--node-tint-rgb, 150, 158, 168), calc(var(--node-tint-alpha, 0.12) * var(--node-tint-strength, 1) * 1.2)),
-      rgba(var(--node-tint-rgb, 150, 158, 168), calc(var(--node-tint-alpha, 0.12) * var(--node-tint-strength, 1) * 0.9))
+      rgba(var(--node-tint-rgb, 150, 158, 168), calc(var(--node-tint-alpha, 0.08) * var(--node-tint-strength, 1) * 1.08)),
+      rgba(var(--node-tint-rgb, 150, 158, 168), calc(var(--node-tint-alpha, 0.08) * var(--node-tint-strength, 1) * 0.78))
     );
   border-color: rgba(255, 255, 255, 0.32);
   box-shadow:
@@ -435,24 +435,78 @@ body.is-interacting .node__refraction {
 }
 .node--root .node__meta { font-size: var(--text-label); }
 
-/* 子节点数量角标 */
+/* 子节点数量角标 = 收起 / 展开按钮（多级收起入口） */
 .node__badge {
   position: absolute;
-  top: -7px;
-  right: -7px;
-  z-index: 3;
-  min-width: 20px;
+  top: -8px;
+  right: -8px;
+  z-index: 4;
   height: 20px;
-  padding: 0 5px;
+  padding: 0 7px 0 5px;
   border-radius: 999px;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 10px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   background: rgba(var(--node-rgb), 0.92);
   color: #0b0a1a;
   box-shadow: 0 2px 12px rgba(var(--node-rgb), 0.6);
   border: 1px solid rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-spring), box-shadow 0.25s ease, opacity 0.25s ease;
+}
+.node__badge:hover {
+  transform: scale(1.14);
+  box-shadow: 0 3px 16px rgba(var(--node-rgb), 0.75);
+}
+/* 缩小缩放下也好点中：把可点击区域向外扩一圈 */
+.node__badge::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 999px;
+}
+/* 收起态：角标换成空心描边，提示可以展开 */
+.node__badge.is-collapsed {
+  background: rgba(18, 22, 28, 0.72);
+  color: #fff;
+  border-color: rgba(var(--node-rgb), 0.85);
+}
+/* 小三角：展开时朝下（可收起），收起时朝右 */
+.node__badge-caret {
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  transform-origin: 50% 40%;
+  transition: transform 0.24s var(--ease-spring);
+}
+.node__badge.is-collapsed .node__badge-caret {
+  transform: rotate(-90deg);
+}
+.node__badge-count {
+  line-height: 1;
+}
+
+/* 被祖先收起而隐藏的节点：淡出且不可交互，展开后原路回来 */
+.node.is-hidden .node__body {
+  opacity: 0;
+  /* visibility 不受诞生动画影响，避免 is-birth 的 opacity 关键帧把它顶回来 */
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.22s ease, visibility 0s linear 0.22s;
+}
+.node.is-hidden .node__badge,
+.node.is-hidden .node__resize {
+  opacity: 0;
+}
+/* 收起中的父节点：轻微收紧轮廓，暗示"内部还有东西" */
+.node.has-collapsed .node__surface {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.34);
 }
 
 /* 单节点缩放手柄：仅在选中时显示 */
@@ -491,6 +545,11 @@ body.is-interacting .node__refraction {
    ------------------------------------------------------------ */
 .link {
   pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+/* 子树被收起：连线与光点一起淡出 */
+.link.is-hidden {
+  opacity: 0;
 }
 .link__glow {
   fill: none;

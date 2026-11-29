@@ -19,8 +19,8 @@ const DARK_TINT = { rgb: [37, 65, 74], lum: 0.048 };
 
 // 白字灰蒙板：中性冷灰。背景亮时用深灰、背景暗时用浅灰，
 // 只把照片压成一层"灰玻璃"，不改变照片本身的清晰度。
-const VEIL_LIGHT = { rgb: [158, 166, 176] };
-const VEIL_DARK = { rgb: [64, 70, 78] };
+const VEIL_LIGHT = { rgb: [178, 185, 194] };
+const VEIL_DARK = { rgb: [66, 73, 82] };
 
 const MIN_ALPHA = 0.02; // 常态近乎全透明，让背景清晰可见
 const MAX_ALPHA = 0.9;
@@ -152,12 +152,13 @@ function optimizeSurface({ backdropRgb, hue, accentHue, accentHex, style, focuse
     const veil = useDarkVeil ? VEIL_DARK : VEIL_LIGHT;
     const veilLum = relativeLuminance(...veil.rgb);
 
-    let alpha = 0.12;
-    for (; alpha < 0.44; alpha += 0.02) {
+    // 灰膜尽量薄：0.08 起，只有白字对比不够时才逐级加浓
+    let alpha = 0.08;
+    for (; alpha < 0.34; alpha += 0.02) {
       const effective = backdropLum * (1 - alpha) + veilLum * alpha;
       if (contrastRatio(effective, 1) >= TARGET_RATIO) break;
     }
-    alpha = Math.min(0.44, alpha);
+    alpha = Math.min(0.34, alpha);
     const effectiveLum = backdropLum * (1 - alpha) + veilLum * alpha;
     const ratio = contrastRatio(effectiveLum, 1);
 
@@ -375,6 +376,8 @@ export class ContrastGuard {
     for (const node of this.map.nodes.values()) {
       const entry = this.nodeView.elements.get(node.id);
       if (!entry) continue;
+      // 被收起的子树不参与采样，省下计算（它们此时完全不可见）
+      if (!this.map.isVisible(node.id)) continue;
 
       const screen = this.camera.toScreen(node.x, node.y, viewportW, viewportH);
       // 使用创建时缓存的基准尺寸，避免每帧 offsetWidth 触发同步布局（拖动卡顿主因之一）

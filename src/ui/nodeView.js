@@ -102,16 +102,27 @@ export class NodeView {
       entry.root.style.setProperty('--node-local', node.size ?? 1);
       this.applyStyle(node);
 
-      const count = this.map.getChildren(node.id).length;
+      // 可见性：任一祖先被收起时整棵子树淡出（多级收起）
+      entry.root.classList.toggle('is-hidden', !this.map.isVisible(node.id));
+      entry.root.classList.toggle('has-collapsed', !!node.collapsed);
+
+      const children = this.map.getChildren(node.id);
       let badge = entry.badge;
-      if (count > 0) {
+      if (children.length > 0) {
         if (!badge) {
           badge = document.createElement('span');
           badge.className = 'node__badge';
+          badge.dataset.role = 'collapse';
+          badge.title = '收起 / 展开该分支';
+          badge.innerHTML = '<i class="node__badge-caret"></i><span class="node__badge-count"></span>';
           entry.body.appendChild(badge);
           entry.badge = badge;
         }
-        badge.textContent = count;
+        // 收起时显示被折叠的后代总数，展开时显示直接子节点数
+        const count = node.collapsed ? this.map.getDescendants(node.id).length : children.length;
+        badge.querySelector('.node__badge-count').textContent = count;
+        badge.classList.toggle('is-collapsed', !!node.collapsed);
+        badge.setAttribute('aria-expanded', String(!node.collapsed));
       } else if (badge) {
         badge.remove();
         entry.badge = null;

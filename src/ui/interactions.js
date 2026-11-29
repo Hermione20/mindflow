@@ -41,6 +41,11 @@ export class Interactions {
     /* ---------------- 节点拖拽 ---------------- */
     body.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
+      // 角标是收起 / 展开按钮，按下时不启动拖拽
+      if (event.target.closest?.('.node__badge')) {
+        event.stopPropagation();
+        return;
+      }
       if (this.editingId === node.id) return;
       event.stopPropagation();
 
@@ -143,6 +148,11 @@ export class Interactions {
        延迟 240ms 执行，若期间触发 dblclick 则取消，避免与新增/编辑冲突 */
     element.addEventListener('click', (event) => {
       event.stopPropagation();
+      // 角标：收起 / 展开这棵子树（递归多级），不参与聚焦切换
+      if (event.target.closest?.('.node__badge')) {
+        this.app.toggleCollapse(node.id);
+        return;
+      }
       if (event.detail !== 1) return;
       if (performance.now() < this.suppressClickUntil) return;
       if (this.editingId === node.id) return;
@@ -157,6 +167,7 @@ export class Interactions {
     /* ---------------- 双击：按坐标判定点在文字还是空白处 ---------------- */
     element.addEventListener('dblclick', (event) => {
       event.stopPropagation();
+      if (event.target.closest?.('.node__badge')) return;
       clearTimeout(this.clickTimer);
       this.clickTimer = null;
       const rect = label.getBoundingClientRect();
@@ -272,6 +283,14 @@ export class Interactions {
 
       if (event.key === 'Enter') this.app.addChild(this.app.selectedId ?? this.map.rootId);
       else if (event.key === 'Delete' || event.key === 'Backspace') this.app.deleteSelected();
+      else if (event.key.toLowerCase() === 'c' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        // C：收起 / 展开全部主枝；Shift+C：只处理当前选中的子树
+        if (event.shiftKey) {
+          if (this.app.selectedId) this.app.toggleCollapse(this.app.selectedId);
+        } else {
+          this.app.toggleCollapseAll();
+        }
+      }
       else if (event.key.toLowerCase() === 'l') this.app.relayout();
       else if (event.key.toLowerCase() === 'f') this.app.focus();
       else if (event.key.toLowerCase() === 'h') this.app.toggleLinks();

@@ -40,6 +40,66 @@ export class MindMap {
     return out;
   }
 
+  /** 子树叶子数；已收起的节点整体算 1 个叶子，布局据此收窄扇区 */
+  countLeaves(node) {
+    const kids = this.getChildren(node.id);
+    if (kids.length === 0 || node.collapsed) return 1;
+    return kids.reduce((sum, kid) => sum + this.countLeaves(kid), 0);
+  }
+
+  /** 节点当前是否可见：任一祖先被收起即隐藏（多级收起的基础判定） */
+  isVisible(id) {
+    let node = this.getNode(id);
+    if (!node) return false;
+    let cursor = node.parentId ? this.getNode(node.parentId) : null;
+    while (cursor) {
+      if (cursor.collapsed) return false;
+      cursor = cursor.parentId ? this.getNode(cursor.parentId) : null;
+    }
+    return true;
+  }
+
+  /* ----------------------------------------------------------
+     收起 / 展开（多级）
+     ---------------------------------------------------------- */
+  /** 收起或展开某节点的整棵子树；返回是否真的发生了变化 */
+  setCollapsed(id, collapsed = true) {
+    const node = this.getNode(id);
+    if (!node || this.getChildren(id).length === 0) return false;
+    if (node.collapsed === collapsed) return false;
+    node.collapsed = collapsed;
+    this.layout();
+    return true;
+  }
+
+  toggleCollapsed(id) {
+    const node = this.getNode(id);
+    if (!node) return false;
+    return this.setCollapsed(id, !node.collapsed);
+  }
+
+  /** 全部主枝一起收起 / 展开（根节点始终保留） */
+  setBranchesCollapsed(collapsed) {
+    let changed = false;
+    for (const node of this.nodes.values()) {
+      if (node.depth === 0) continue;
+      if (this.getChildren(node.id).length === 0) continue;
+      if (node.collapsed !== collapsed) changed = true;
+      node.collapsed = collapsed;
+    }
+    if (changed) this.layout();
+    return changed;
+  }
+
+  /** 只保留前 levels 层：1 = 仅根节点，2 = 根 + 主枝，3 = 全部展开 */
+  setVisibleLevels(levels) {
+    for (const node of this.nodes.values()) {
+      const hasKids = this.getChildren(node.id).length > 0;
+      node.collapsed = hasKids && node.depth >= levels - 1;
+    }
+    this.layout();
+  }
+
   /* ----------------------------------------------------------
      创建 / 删除
      ---------------------------------------------------------- */
@@ -131,11 +191,7 @@ export class MindMap {
     root.ty = 0;
     root.angle = -Math.PI / 2;
 
-    const leafCount = (node) => {
-      const kids = this.getChildren(node.id);
-      if (kids.length === 0 || node.collapsed) return 1;
-      return kids.reduce((sum, kid) => sum + leafCount(kid), 0);
-    };
+    const leafCount = (node) => this.countLeaves(node);
 
     // 一级分支：椭圆环
     const branches = root.collapsed ? [] : this.getChildren(root.id);
@@ -168,8 +224,9 @@ export class MindMap {
    * 每条分支落在自己那组叶子的中间角度，像一把打开的折扇。
    */
   layoutFan(branches) {
+    // 收起的分支只算 1 个「叶子」，扇区随之收窄，其余分支自动补位
     const total = branches.reduce(
-      (sum, branch) => sum + Math.max(1, this.getChildren(branch.id).length),
+      (sum, branch) => sum + (branch.collapsed ? 1 : Math.max(1, this.getChildren(branch.id).length)),
       0
     );
     const step = (Math.PI * 2) / total;
@@ -178,7 +235,7 @@ export class MindMap {
     let cursor = -Math.PI / 2;
 
     for (const branch of branches) {
-      const kids = this.getChildren(branch.id);
+      const kids = branch.collapsed ? [] : this.getChildren(branch.id);
       const count = Math.max(1, kids.length);
       const mid = cursor + (step * (count - 1)) / 2;
 
@@ -243,6 +300,7 @@ export class MindMap {
         depth: n.depth,
         size: n.size,
         focused: n.focused,
+        collapsed: n.collapsed,
         style: n.style,
         x: Math.round(n.x),
         y: Math.round(n.y),

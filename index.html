@@ -91,6 +91,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 12h6M14 12h6"/><circle cx="12" cy="12" r="2.4"/></svg>
           <span>连线</span>
         </button>
+        <button id="btn-collapse" class="tool-btn" title="收起 / 展开全部主枝 (C)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 10h16"/><path d="M9 14l3 3 3-3M9 19l3 3 3-3"/></svg>
+          <span id="btn-collapse-label">收起分支</span>
+        </button>
         <span class="toolbar__divider"></span>
         <button id="btn-export" class="tool-btn" title="导出脑图为 JSON (Ctrl+S)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>
@@ -104,6 +108,7 @@
         <span><kbd>拖拽节点</kbd> 弹性移动</span>
         <span><kbd>双击空白处</kbd> 新增分支</span>
         <span><kbd>双击文字</kbd> 编辑内容</span>
+        <span><kbd>节点角标</kbd> 收起子树</span>
         <span><kbd>滚轮</kbd> 缩放</span>
         <span><kbd>拖动画布</kbd> 平移</span>
       </div>
@@ -122,6 +127,16 @@
             <button class="demo-preset" data-demo="inspiration">灵感脑图</button>
           </div>
           <p class="settings-tip">激素速查：7 条激素主枝，每枝按「管什么 → 何时升高 → 失衡信号」挂 3 个叶子。切换后页面会重新载入。</p>
+        </section>
+
+        <section class="settings-section">
+          <div class="settings-section__title">层级收起</div>
+          <div class="level-presets">
+            <button id="btn-level-1" class="level-preset">仅根节点</button>
+            <button id="btn-level-2" class="level-preset">根 + 主枝</button>
+            <button id="btn-level-3" class="level-preset is-active">全部展开</button>
+          </div>
+          <p class="settings-tip">点节点右上角标可单独收起它下面的所有层级；快捷键 C 收起全部、Shift + C 收起选中子树。</p>
         </section>
 
         <section class="settings-section">
@@ -240,6 +255,8 @@
             <li><b>拖拽节点</b>：弹簧物理跟随，松手回弹稳定</li>
             <li><b>拖拽右下角 ◢</b>：单独调整该节点大小</li>
             <li><b>拖拽空白处</b>：平移画布；<b>滚轮</b>：以鼠标为中心缩放</li>
+            <li><b>点节点右上角标</b>：收起 / 展开它下面的所有层级（多级收起）</li>
+            <li><b>C / Shift + C</b>：收起全部主枝 / 收起当前选中的子树</li>
             <li><b>Enter / Delete / L / F / H</b>：新增 / 删除 / 整理 / 归位 / 显示隐藏连线</li>
           </ul>
           <p class="help-card__note">灵感提示：从一个核心概念出发，连续双击快速发散，让想法像液体一样流动。</p>

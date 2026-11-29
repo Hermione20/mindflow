@@ -70,6 +70,10 @@ export class LinkLayer {
     for (const key of [...this.links.keys()]) {
       if (!valid.has(key)) this.destroy(key);
     }
+    // 子树被收起时，连线一起淡出（几何仍在更新，只是不可见）
+    for (const link of this.links.values()) {
+      link.group.classList.toggle('is-hidden', !this.map.isVisible(link.childId));
+    }
   }
 
   /** 每帧更新曲线路径与行进光点 */
@@ -78,6 +82,7 @@ export class LinkLayer {
       `translate(${width / 2 + camera.x}px, ${height / 2 + camera.y}px) scale(${camera.zoom})`;
 
     for (const link of this.links.values()) {
+      if (!this.map.isVisible(link.childId)) continue;
       const parent = this.map.getNode(link.parentId);
       const child = this.map.getNode(link.childId);
       if (!parent || !child) continue;
