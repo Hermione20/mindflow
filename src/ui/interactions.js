@@ -280,9 +280,12 @@ export class Interactions {
     window.addEventListener('keydown', (event) => {
       const typing = document.activeElement?.contentEditable === 'true';
       if (typing) return;
+      // 深潜模式接管键盘（1/2/3 作答、Enter 继续、← 回退、Esc 退出）
+      if (document.body.classList.contains('is-diving')) return;
 
       if (event.key === 'Enter') this.app.addChild(this.app.selectedId ?? this.map.rootId);
       else if (event.key === 'Delete' || event.key === 'Backspace') this.app.deleteSelected();
+      else if (event.key.toLowerCase() === 'd' && !event.ctrlKey && !event.metaKey) this.app.dive?.toggle();
       else if (event.key.toLowerCase() === 'c' && !event.ctrlKey && !event.metaKey && !event.altKey) {
         // C：收起 / 展开全部主枝；Shift+C：只处理当前选中的子树
         if (event.shiftKey) {

@@ -8,6 +8,7 @@
 
 import './styles/theme.css';
 import './styles/glass.css';
+import './styles/dive.css';
 import './styles/motion.css';
 
 import { MindMap } from './core/mindmap.js';
@@ -20,6 +21,7 @@ import { Effects } from './ui/effects.js';
 import { Interactions } from './ui/interactions.js';
 import { BackgroundController } from './ui/background.js';
 import { ContrastGuard } from './ui/contrast.js';
+import { DivePanel } from './ui/dive.js';
 
 class App {
   constructor() {
@@ -84,9 +86,15 @@ class App {
     this.bindNodeStyle();
     this.syncCollapseButtons();
 
+    // 深潜推演模式：引导式理解，需要在 sync 之后才能取到节点尺寸
+    this.dive = new DivePanel(this);
+
     this.lastTime = performance.now();
     this.lastContrastCheck = 0;
     requestAnimationFrame(this.loop);
+
+    // 调试与自动化测试的入口（demo 项目，暴露实例比翻闭包方便）
+    window.mindflow = this;
   }
 
   /** 模型变化后统一同步视图 */
@@ -215,6 +223,94 @@ class App {
     this.camera.ty = -((minY + maxY) / 2) * zoom + 16;
   }
 
+  /* ----------------------------------------------------------
+     深潜推演：面板调用的原子操作
+     ---------------------------------------------------------- */
+  /** 进入推演：全屏进入「安静态」，只让正在理解的那一块保持明亮 */
+  enterDive() {
+    document.body.classList.add('is-diving');
+    const settings = document.getElementById('settings-panel');
+    if (settings) settings.hidden = true;
+    const help = document.getElementById('help-overlay');
+    if (help) help.hidden = true;
+  }
+
+  /** 退出推演：节点与推导轨迹都留在图上，只是回到常规亮度 */
+  exitDive() {
+    document.body.classList.remove('is-diving');
+    this.nodeView.setDiveFocus(null);
+    this.linkLayer.setDiveFocus(null);
+    this.fitView();
+  }
+
+  diveFocus(focus) {
+    this.nodeView.setDiveFocus(focus);
+    this.linkLayer.setDiveFocus(focus);
+  }
+
+  setDiveTrail(ids) {
+    this.linkLayer.setTrail(ids);
+  }
+
+  /** 在焦点枝下长出一个推演节点，并给它打上 ①②③ 的序号烙印 */
+  diveDerive(parentId, text, step, label) {
+    const node = this.map.addNode(parentId, text, { dive: { step, label }, size: 0.92 });
+    if (!node) return null;
+    this.sync();
+    const rgb = PALETTE[node.accentIndex % PALETTE.length].rgb;
+    // 粒子先落在「它将要待的位置」上，视觉上像有东西提前站好了
+    this.effects.burst(node.tx, node.ty, rgb, 16);
+    this.effects.ripple(node.tx, node.ty, rgb);
+    this.refreshContrast();
+    return node;
+  }
+
+  diveUndoNode(id) {
+    if (!id) return;
+    this.map.removeAssociationsBy(id);
+    this.map.removeNode(id);
+    this.sync();
+    this.refreshContrast();
+  }
+
+  /** 关联层：向另一条主枝真的牵一条虚线 */
+  diveAssociate(originId, toText, label) {
+    const target = this.map.findBranch(toText);
+    if (!target) return null;
+    const item = this.map.addAssociation(originId, target.id, label, originId);
+    if (item) this.linkLayer.sync();
+    return item;
+  }
+
+  /** 把若干节点框进指定矩形区域（深潜面板会在另一侧留白） */
+  frameNodes(ids, region) {
+    const nodes = ids.map((id) => this.map.getNode(id)).filter(Boolean);
+    if (!nodes.length) return;
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const node of nodes) {
+      const halfW = 148 * (node.size ?? 1);
+      const halfH = 72 * (node.size ?? 1);
+      minX = Math.min(minX, node.tx - halfW);
+      maxX = Math.max(maxX, node.tx + halfW);
+      minY = Math.min(minY, node.ty - halfH);
+      maxY = Math.max(maxY, node.ty + halfH);
+    }
+
+    const area = region ?? { x0: 80, x1: innerWidth - 80, y0: 120, y1: innerHeight - 160 };
+    const availW = Math.max(260, area.x1 - area.x0);
+    const availH = Math.max(220, area.y1 - area.y0);
+    // 上限 0.95：宁可留白，也不要把取景推到贴边
+    const zoom = Math.min(
+      0.95,
+      Math.max(0.46, Math.min(availW / (maxX - minX), availH / (maxY - minY)))
+    );
+
+    this.camera.tzoom = zoom;
+    this.camera.tx = (area.x0 + area.x1) / 2 - innerWidth / 2 - ((minX + maxX) / 2) * zoom;
+    this.camera.ty = (area.y0 + area.y1) / 2 - innerHeight / 2 - ((minY + maxY) / 2) * zoom;
+  }
+
   afterCollapseChange() {
     // 选中节点被自己或祖先收起时，把选择上移到最近的可见祖先
     const selected = this.map.getNode(this.selectedId);
@@ -296,6 +392,7 @@ class App {
     on('btn-focus', () => this.focus());
     on('btn-toggle-links', () => this.toggleLinks());
     on('btn-collapse', () => this.toggleCollapseAll());
+    on('btn-dive', () => this.dive?.toggle());
     on('btn-export', () => this.exportJSON());
 
     const overlay = document.getElementById('help-overlay');

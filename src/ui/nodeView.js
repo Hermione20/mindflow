@@ -11,14 +11,18 @@ import { PALETTE } from '../config.js';
 import { floatOffset } from '../core/physics.js';
 
 const DEPTH_TAG = ['CORE', 'BRANCH', 'IDEA', 'SPARK'];
+/** 深潜推演的步骤序号：写在节点 meta 位上，替掉默认的层级标签 */
+const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
 
 export class NodeView {
   constructor(map, layer) {
     this.map = map;
     this.layer = layer;
-    /** @type {Map<string, {root: HTMLElement, body: HTMLElement, label: HTMLElement, badge: HTMLElement}>} */
+    /** @type {Map<string, {root: HTMLElement, body: HTMLElement, label: HTMLElement, meta: HTMLElement, badge: HTMLElement}>} */
     this.elements = new Map();
     this.selectedId = null;
+    /** 深潜聚焦：{ focusId, keep:Set } —— 不在 keep 里的节点会被压暗 */
+    this.diveFocus = null;
   }
 
   /** 为一个模型节点创建 DOM */
@@ -49,6 +53,7 @@ export class NodeView {
 
     const body = root.querySelector('.node__body');
     const label = root.querySelector('.node__label');
+    const meta = root.querySelector('.node__meta');
     const resizeHandle = root.querySelector('.node__resize');
     root.style.setProperty('--node-local', node.size ?? 1);
     label.textContent = node.text;
@@ -71,7 +76,7 @@ export class NodeView {
     // 基准尺寸只在创建时读取一次，避免对比度采样每帧触发强制布局
     const baseW = body.offsetWidth || 120;
     const baseH = body.offsetHeight || 54;
-    this.elements.set(node.id, { root, body, label, resizeHandle, badge: null, baseW, baseH });
+    this.elements.set(node.id, { root, body, label, meta, resizeHandle, badge: null, baseW, baseH });
     this.applyStyle(node);
 
     // 首次渲染位置，避免从 (0,0) 闪一下
@@ -106,6 +111,19 @@ export class NodeView {
       entry.root.classList.toggle('is-hidden', !this.map.isVisible(node.id));
       entry.root.classList.toggle('has-collapsed', !!node.collapsed);
 
+      // 深潜推演长出的节点：用 ①②③ 序号替掉 IDEA / SPARK 之类的层级标签
+      const dive = node.dive;
+      entry.root.classList.toggle('is-dive', !!dive);
+      if (dive) {
+        entry.root.dataset.diveStep = String(dive.step);
+        const text = `${CIRCLED[dive.step - 1] ?? ''} ${dive.label ?? ''}`.trim();
+        if (entry.meta.textContent !== text) entry.meta.textContent = text;
+      } else {
+        delete entry.root.dataset.diveStep;
+        const tag = DEPTH_TAG[Math.min(node.depth, 3)];
+        if (entry.meta.textContent !== tag) entry.meta.textContent = tag;
+      }
+
       const children = this.map.getChildren(node.id);
       let badge = entry.badge;
       if (children.length > 0) {
@@ -133,6 +151,31 @@ export class NodeView {
       if (!this.map.getNode(id)) this.destroy(id);
     }
     this.setSelected(this.selectedId);
+    this.applyDiveFocus();
+  }
+
+  /* ----------------------------------------------------------
+     深潜聚焦：只让「正在理解的那一小块」保持明亮
+     ---------------------------------------------------------- */
+  setDiveFocus(focus) {
+    this.diveFocus = focus;
+    this.applyDiveFocus();
+  }
+
+  applyDiveFocus() {
+    const focus = this.diveFocus;
+    for (const [id, entry] of this.elements) {
+      if (!focus) {
+        entry.root.classList.remove('is-dive-dim', 'is-dive-focus', 'is-dive-ref');
+        continue;
+      }
+      const keep = focus.keep.has(id);
+      const node = this.map.getNode(id);
+      entry.root.classList.toggle('is-dive-dim', !keep);
+      entry.root.classList.toggle('is-dive-focus', id === focus.focusId);
+      // 保留下来的「原有叶子」退到 6 成，让推演长出的节点成为主角
+      entry.root.classList.toggle('is-dive-ref', keep && id !== focus.focusId && !node?.dive);
+    }
   }
 
   /** 依据背景亮度写入自适应着色与文字颜色（由 ContrastGuard 调用） */

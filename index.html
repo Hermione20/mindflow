@@ -96,6 +96,10 @@
           <span id="btn-collapse-label">收起分支</span>
         </button>
         <span class="toolbar__divider"></span>
+        <button id="btn-dive" class="tool-btn tool-btn--dive" title="深潜：从一个主题五步推导理解 (D)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.6" r="2" fill="currentColor" stroke="none"/><path d="M6.8 9.2a6.2 6.2 0 0 0 10.4 0"/><path d="M3.8 12.6a10.4 10.4 0 0 0 16.4 0"/></svg>
+          <span>深潜</span>
+        </button>
         <button id="btn-export" class="tool-btn" title="导出脑图为 JSON (Ctrl+S)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>
           <span>导出</span>
@@ -109,9 +113,13 @@
         <span><kbd>双击空白处</kbd> 新增分支</span>
         <span><kbd>双击文字</kbd> 编辑内容</span>
         <span><kbd>节点角标</kbd> 收起子树</span>
+        <span><kbd>D</kbd> 深潜推演</span>
         <span><kbd>滚轮</kbd> 缩放</span>
         <span><kbd>拖动画布</kbd> 平移</span>
       </div>
+
+      <!-- 深潜推演面板（内容由 src/ui/dive.js 构建） -->
+      <div id="dive-root"></div>
 
       <!-- 外观设置面板 -->
       <div id="settings-panel" class="settings-panel glass-panel" hidden>
@@ -257,6 +265,7 @@
             <li><b>拖拽空白处</b>：平移画布；<b>滚轮</b>：以鼠标为中心缩放</li>
             <li><b>点节点右上角标</b>：收起 / 展开它下面的所有层级（多级收起）</li>
             <li><b>C / Shift + C</b>：收起全部主枝 / 收起当前选中的子树</li>
+            <li><b>D</b>：进入「深潜」—— 选一个主题，用五层提问（直觉 / 机制 / 边界 / 关联 / 迁移）一步步推导，每答一层图上就长出一个节点</li>
             <li><b>Enter / Delete / L / F / H</b>：新增 / 删除 / 整理 / 归位 / 显示隐藏连线</li>
           </ul>
           <p class="help-card__note">灵感提示：从一个核心概念出发，连续双击快速发散，让想法像液体一样流动。</p>

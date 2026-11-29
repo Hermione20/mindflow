@@ -15,6 +15,8 @@ export class MindMap {
     /** @type {Map<string, object>} */
     this.nodes = new Map();
     this.rootId = null;
+    /** 跨分支联想线：[{ from, to, label }]，不参与树结构，只做视觉关联 */
+    this.associations = [];
   }
 
   /* ----------------------------------------------------------
@@ -38,6 +40,13 @@ export class MindMap {
       this.getDescendants(child.id, out);
     }
     return out;
+  }
+
+  /** 按文字找一级主枝（深潜脚本用文字做锚点，避免硬编码 id） */
+  findBranch(text) {
+    const root = this.getNode(this.rootId);
+    if (!root) return null;
+    return this.getChildren(root.id).find((node) => node.text === text) ?? null;
   }
 
   /** 子树叶子数；已收起的节点整体算 1 个叶子，布局据此收窄扇区 */
@@ -103,7 +112,7 @@ export class MindMap {
   /* ----------------------------------------------------------
      创建 / 删除
      ---------------------------------------------------------- */
-  createNode({ text = '新想法', parentId = null, x = 0, y = 0, accentIndex = 0, depth = 0, size = 1, style = null } = {}) {
+  createNode({ text = '新想法', parentId = null, x = 0, y = 0, accentIndex = 0, depth = 0, size = 1, style = null, dive = null } = {}) {
     const node = {
       id: nextId(),
       text,
@@ -120,6 +129,8 @@ export class MindMap {
       focused: false,                      // 单击聚焦态：着色浓度提升且持续保留
       style: { ...DEFAULT_NODE_STYLE, ...(style ?? {}) }, // 每节点独立材质样式
       collapsed: false,
+      // 深潜推演产物：{ step, label } —— step 用于角标序号，label 是层名
+      dive,
       createdAt: performance.now(),
     };
     this.nodes.set(node.id, node);
@@ -129,8 +140,9 @@ export class MindMap {
 
   /**
    * 给 parentId 添加子节点。若 parentId 为 null，则添加一个根节点。
+   * extra: { size, style, dive } —— 深潜推演会在建节点的同时打上序号烙印。
    */
-  addNode(parentId, text = '新想法') {
+  addNode(parentId, text = '新想法', extra = {}) {
     const parent = parentId ? this.getNode(parentId) : null;
     if (parentId && !parent) return null;
 
@@ -151,6 +163,9 @@ export class MindMap {
       depth: parent ? parent.depth + 1 : 0,
       x: parent ? parent.x : 0,
       y: parent ? parent.y : 0,
+      size: extra.size ?? 1,
+      style: extra.style ?? null,
+      dive: extra.dive ?? null,
     });
 
     if (parent) parent.collapsed = false;
@@ -164,8 +179,36 @@ export class MindMap {
 
     const ids = [id, ...this.getDescendants(id).map((n) => n.id)];
     for (const target of ids) this.nodes.delete(target);
+    // 连带清掉挂在这些节点上的联想线，避免留下悬空的虚线
+    const doomed = new Set(ids);
+    this.associations = this.associations.filter(
+      (a) => !doomed.has(a.from) && !doomed.has(a.to)
+    );
     this.layout();
     return ids;
+  }
+
+  /* ----------------------------------------------------------
+     跨分支联想（不属于树结构，只是关系）
+     ---------------------------------------------------------- */
+  /** 在两个节点之间拉一条联想线；重复或非法时返回 null */
+  addAssociation(fromId, toId, label = '', origin = null) {
+    if (!fromId || !toId || fromId === toId) return null;
+    if (!this.getNode(fromId) || !this.getNode(toId)) return null;
+    const exists = this.associations.some(
+      (a) => (a.from === fromId && a.to === toId) || (a.from === toId && a.to === fromId)
+    );
+    if (exists) return null;
+    const item = { from: fromId, to: toId, label, origin };
+    this.associations.push(item);
+    return item;
+  }
+
+  /** 删除由某个推演节点牵出来的联想线（撤销那一步时用） */
+  removeAssociationsBy(originId) {
+    const before = this.associations.length;
+    this.associations = this.associations.filter((a) => a.origin !== originId);
+    return before !== this.associations.length;
   }
 
   updateText(id, text) {
@@ -258,8 +301,81 @@ export class MindMap {
     }
   }
 
-  /** 沿父节点外向切线等距排布子节点，并递归处理更深层级 */
-  placeTangentially(parent) {
+  /* ----------------------------------------------------------
+     预测新增子节点的落点（供推演的「候选落点」预演使用）
+     ---------------------------------------------------------- */
+  /**
+   * 在不动任何状态的前提下，算出「再给 parentId 加一个孩子」会落在哪里。
+   * 这里刻意复刻 layoutFan / placeTangentially 的算式：
+   * 预演点必须与真实落点重合，否则虚线空圈就成了谎言。
+   */
+  predictChildSlot(parentId) {
+    const parent = this.getNode(parentId);
+    const root = this.getNode(this.rootId);
+    if (!parent || !root || parent.depth === 0) return null;
+
+    const kids = this.getChildren(parentId);
+
+    // 情况一：一级分支 + 扇面布局（主枝 ≥ 6）—— 整圈重新分格，取最后那一格
+    if (parent.depth === 1) {
+      const branches = this.getChildren(root.id);
+      if (branches.length >= 6) {
+        const unitOf = (branch) =>
+          branch.collapsed ? 1 : Math.max(1, this.getChildren(branch.id).length);
+        const total = branches.reduce((sum, branch) => sum + unitOf(branch), 0) + 1;
+        const step = (Math.PI * 2) / total;
+        let before = 0;
+        for (const branch of branches) {
+          if (branch.id === parentId) break;
+          before += unitOf(branch);
+        }
+        const index = before + kids.length;
+        const angle = -Math.PI / 2 + step * index;
+        return { x: Math.cos(angle) * 680, y: Math.sin(angle) * 430 };
+      }
+    }
+
+    // 情况二：切线排布 —— 先按「多一个叶子」重算父枝自己的位置与角度，
+    // 再加切向偏移（新节点序号 = kids.length，排列长度变成 kids.length + 1）
+    let anchorX = parent.tx;
+    let anchorY = parent.ty;
+    let angle = parent.angle ?? 0;
+
+    if (parent.depth === 1) {
+      const branches = this.getChildren(root.id);
+      const leavesOf = (branch) =>
+        branch.id === parentId ? this.countLeaves(branch) + 1 : this.countLeaves(branch);
+      const total = branches.reduce((sum, branch) => sum + leavesOf(branch), 0) || 1;
+      let cursor = -Math.PI / 2;
+      for (const branch of branches) {
+        const share = (Math.PI * 2) * (leavesOf(branch) / total);
+        if (branch.id === parentId) {
+          angle = cursor + share / 2;
+          anchorX = Math.cos(angle) * 320;
+          anchorY = Math.sin(angle) * 195;
+          break;
+        }
+        cursor += share;
+      }
+    }
+
+    const isDeep = parent.depth >= 2;
+    const radius = isDeep ? { x: 190, y: 108 } : { x: 215, y: 122 };
+    const spacing = isDeep ? 128 : 155;
+    let tangentX = -radius.x * Math.sin(angle);
+    let tangentY = radius.y * Math.cos(angle);
+    const length = Math.hypot(tangentX, tangentY) || 1;
+    tangentX /= length;
+    tangentY /= length;
+
+    const offset = (kids.length - kids.length / 2) * spacing;
+    return {
+      x: anchorX + Math.cos(angle) * radius.x + tangentX * offset,
+      y: anchorY + Math.sin(angle) * radius.y + tangentY * offset,
+    };
+  }
+
+  /** 沿父节点外向切线等距排布子节点，并递归处理更深层级 */  placeTangentially(parent) {
     const kids = parent.collapsed ? [] : this.getChildren(parent.id);
     if (!kids.length) return;
 
@@ -301,10 +417,12 @@ export class MindMap {
         size: n.size,
         focused: n.focused,
         collapsed: n.collapsed,
+        dive: n.dive ?? null,
         style: n.style,
         x: Math.round(n.x),
         y: Math.round(n.y),
       })),
+      associations: this.associations.map((a) => ({ ...a })),
     };
   }
 
@@ -331,10 +449,14 @@ export class MindMap {
         phase: Math.random() * Math.PI * 2,
         angle: 0,
         collapsed: raw.collapsed ?? false,
+        dive: raw.dive ?? null,
         createdAt: performance.now() - 1000,
       });
     }
     map.rootId = data.rootId ?? data.nodes[0]?.id ?? null;
+    map.associations = Array.isArray(data.associations)
+      ? data.associations.filter((a) => map.nodes.has(a.from) && map.nodes.has(a.to))
+      : [];
     map.layout();
     return map;
   }

@@ -39,4 +39,25 @@ export class Effects {
       el.addEventListener('animationend', () => el.remove(), { once: true });
     }
   }
+
+  /**
+   * 候选落点预演：悬停选项时在「即将长出来的位置」放一个虚线空圈。
+   * 只在脑图层内，坐标即世界坐标，随相机缩放，暗示「这里会多一块砖」。
+   */
+  ghost(x, y, rgb) {
+    const el = document.createElement('div');
+    el.className = 'candidate-ghost';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.setProperty('--fx-rgb', rgb);
+    el.innerHTML = '<span>?</span>';
+    this.fx.appendChild(el);
+    return el;
+  }
+
+  clearGhost(el) {
+    if (!el) return;
+    el.classList.add('is-leaving');
+    setTimeout(() => el.remove(), 220);
+  }
 }

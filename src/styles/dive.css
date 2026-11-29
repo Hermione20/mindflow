@@ -1,0 +1,925 @@
+/* ============================================================
+   dive.css — 深潜推演模式
+   五层提问从右侧一块玻璃板上逐层展开，脑图在剩下的空白里生长。
+   ============================================================ */
+
+#dive-root {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------
+   面板骨架
+   ------------------------------------------------------------ */
+.dive-panel {
+  position: absolute;
+  top: 92px;
+  right: 24px;
+  /* 高度跟着内容长：开场是一张短卡，走进推演后逐层变高 */
+  bottom: auto;
+  max-height: calc(100vh - 124px);
+  width: 386px;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 14px;
+  border-radius: 26px;
+  pointer-events: auto;
+
+  /* 一处定义、亮背景处整体换色 —— 避免逐条覆盖 */
+  --dive-ink: rgba(255, 255, 255, 0.92);
+  --dive-ink-soft: rgba(255, 255, 255, 0.62);
+  --dive-ink-dim: rgba(255, 255, 255, 0.36);
+  --dive-warm: rgba(248, 235, 210, 0.94);
+  --dive-warm-soft: rgba(248, 235, 210, 0.58);
+  --dive-warm-rgb: 248, 235, 210;
+  --dive-line: rgba(255, 255, 255, 0.09);
+  --dive-card: rgba(255, 255, 255, 0.045);
+  --dive-card-strong: rgba(255, 255, 255, 0.085);
+
+  opacity: 0;
+  transform: translate3d(16px, 0, 0) scale(0.988);
+  transition: opacity 0.32s var(--ease-smooth), transform 0.44s var(--ease-spring);
+}
+.dive-panel[hidden] {
+  display: none;
+}
+.dive-panel.is-open {
+  opacity: 1;
+  transform: none;
+}
+
+/* 深潜是一间暗房：无论背景多亮，这块玻璃都保持深色。
+   亮色背景上的地图反而成了「被观察的对象」，主次更清楚。 */
+.dive-panel,
+body.on-light-bg .dive-panel {
+  background:
+    radial-gradient(130% 78% at 100% 0%, rgba(96, 82, 58, 0.34), transparent 62%),
+    linear-gradient(155deg, rgba(21, 22, 28, 0.9), rgba(10, 11, 16, 0.84));
+  backdrop-filter: blur(30px) saturate(150%);
+  -webkit-backdrop-filter: blur(30px) saturate(150%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 30px 72px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.dive-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+}
+.dive-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--dive-ink-soft);
+}
+.dive-eyebrow b {
+  font-weight: 500;
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  color: var(--dive-ink-dim);
+}
+.dive-signal {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--dive-warm-rgb));
+  box-shadow: 0 0 0 0 rgba(var(--dive-warm-rgb), 0.55);
+  animation: dive-signal 2.4s ease-out infinite;
+}
+.dive-close {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dive-ink-dim);
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.dive-close:hover {
+  background: var(--dive-card-strong);
+  color: var(--dive-ink);
+}
+
+/* ------------------------------------------------------------
+   进度刻度：五道细线，答过一道亮一道
+   ------------------------------------------------------------ */
+.dive-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 5px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--dive-line);
+}
+.dive-rail__idle {
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--dive-ink-dim);
+  padding: 2px 0 4px;
+}
+.dive-tick {
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+.dive-tick:not(:disabled) {
+  cursor: pointer;
+}
+.dive-tick i {
+  display: block;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--dive-line);
+  position: relative;
+  overflow: hidden;
+}
+.dive-tick i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: linear-gradient(90deg, rgba(var(--dive-warm-rgb), 0.55), rgba(var(--dive-warm-rgb), 1));
+  transition: transform 0.55s var(--ease-smooth);
+}
+.dive-tick.is-done i::after {
+  transform: scaleX(1);
+}
+.dive-tick.is-current i {
+  background: rgba(var(--dive-warm-rgb), 0.28);
+}
+.dive-tick em {
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--dive-ink-dim);
+  transition: color 0.3s;
+}
+.dive-tick.is-done em,
+.dive-tick.is-current em {
+  color: var(--dive-warm);
+}
+.dive-tick:disabled {
+  opacity: 0.62;
+}
+
+/* ------------------------------------------------------------
+   内容区
+   ------------------------------------------------------------ */
+.dive-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 16px 2px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+.dive-body > * {
+  animation: dive-rise 0.42s var(--ease-smooth) both;
+}
+
+/* 还没滚到底时，底部挂一层渐隐：暗示「下面还有」，滚到底自动化开 */
+.dive-body::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 30px;
+  margin-top: -30px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.32s ease;
+  background: linear-gradient(to bottom, rgba(10, 11, 16, 0), rgba(9, 10, 14, 0.95));
+}
+.dive-body.is-scrollable:not(.is-scrolled-end)::after {
+  opacity: 1;
+}
+
+.dive-lead {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--dive-ink-soft);
+}
+.dive-note {
+  margin: 14px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--dive-ink-dim);
+}
+
+/* 方法说明：五层阶梯各自在做什么，填满开场卡的下半部分 */
+.dive-ladder {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--dive-line);
+  display: grid;
+  gap: 11px;
+}
+.dive-ladder__item {
+  display: grid;
+  grid-template-columns: 16px 40px 1fr;
+  align-items: baseline;
+  gap: 9px;
+}
+.dive-ladder__no {
+  font-size: 11px;
+  color: var(--dive-warm-soft);
+}
+.dive-ladder__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dive-ink);
+  letter-spacing: 0.06em;
+}
+.dive-ladder__desc {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--dive-ink-dim);
+}
+
+/* 入口卡：一个主题一行，悬停即在地图上预览这条枝 */
+.dive-targets {
+  display: grid;
+  gap: 8px;
+}
+.dive-target {
+  display: grid;
+  grid-template-columns: 1fr 18px;
+  grid-template-areas: "label go" "hook go";
+  align-items: center;
+  gap: 3px 10px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--dive-line);
+  background: var(--dive-card);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.22s, border-color 0.22s, transform 0.32s var(--ease-spring);
+}
+.dive-target:hover {
+  background: var(--dive-card-strong);
+  border-color: rgba(var(--dive-warm-rgb), 0.42);
+  transform: translateX(3px);
+}
+.dive-target__label {
+  grid-area: label;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--dive-ink);
+  letter-spacing: 0.01em;
+}
+.dive-target__hook {
+  grid-area: hook;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--dive-ink-soft);
+}
+.dive-target__go {
+  grid-area: go;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--dive-warm-rgb), 0.5);
+  position: relative;
+  transition: background 0.22s, transform 0.32s var(--ease-spring);
+}
+.dive-target__go::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  width: 5px;
+  height: 5px;
+  border-top: 1px solid var(--dive-warm);
+  border-right: 1px solid var(--dive-warm);
+  transform: rotate(45deg);
+}
+.dive-target:hover .dive-target__go {
+  background: rgba(var(--dive-warm-rgb), 0.16);
+  transform: translateX(2px);
+}
+
+/* 步骤头 */
+.dive-step {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.dive-step__no {
+  font-size: 25px;
+  line-height: 1;
+  color: var(--dive-warm);
+  font-variant-numeric: tabular-nums;
+}
+.dive-step__name {
+  font-size: 12.5px;
+  letter-spacing: 0.16em;
+  color: var(--dive-ink);
+}
+.dive-step__name em {
+  font-style: normal;
+  font-size: 8.5px;
+  letter-spacing: 0.2em;
+  color: var(--dive-ink-dim);
+  margin-left: 8px;
+}
+.dive-step__count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--dive-warm-soft);
+  font-variant-numeric: tabular-nums;
+}
+.dive-step__count b {
+  font-weight: 400;
+  color: var(--dive-ink-dim);
+}
+
+.dive-prompt {
+  margin: 0 0 16px;
+  font-size: 18.5px;
+  line-height: 1.55;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  color: var(--dive-ink);
+}
+
+/* ------------------------------------------------------------
+   选项
+   ------------------------------------------------------------ */
+.dive-options {
+  display: grid;
+  gap: 8px;
+}
+.dive-option {
+  display: grid;
+  grid-template-columns: 20px 1fr 15px;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px 11px 10px;
+  border-radius: 13px;
+  border: 1px solid var(--dive-line);
+  background: var(--dive-card);
+  color: var(--dive-ink);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.22s, transform 0.32s var(--ease-spring),
+    opacity 0.3s ease;
+}
+.dive-option:hover:not(:disabled) {
+  background: var(--dive-card-strong);
+  border-color: rgba(var(--dive-warm-rgb), 0.45);
+  transform: translateX(3px);
+}
+.dive-option__key {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--dive-card-strong);
+  color: var(--dive-ink-dim);
+  font-style: normal;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.2s, color 0.2s;
+}
+.dive-option__text {
+  min-width: 0;
+}
+.dive-option__check {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid var(--dive-line);
+  position: relative;
+  transition: background 0.2s, border-color 0.2s;
+}
+.dive-option.is-chosen {
+  background: rgba(var(--dive-warm-rgb), 0.13);
+  border-color: rgba(var(--dive-warm-rgb), 0.55);
+  box-shadow: inset 0 0 0 1px rgba(var(--dive-warm-rgb), 0.12);
+}
+.dive-option.is-chosen .dive-option__key {
+  background: rgba(var(--dive-warm-rgb), 0.9);
+  color: #17140e;
+}
+.dive-option.is-chosen .dive-option__check {
+  background: rgba(var(--dive-warm-rgb), 0.9);
+  border-color: transparent;
+}
+.dive-option.is-chosen .dive-option__check::after {
+  content: "";
+  position: absolute;
+  left: 4.5px;
+  top: 1.5px;
+  width: 4px;
+  height: 8px;
+  border-right: 1.6px solid #17140e;
+  border-bottom: 1.6px solid #17140e;
+  transform: rotate(42deg);
+}
+.dive-option.is-muted {
+  opacity: 0.32;
+  cursor: default;
+}
+/* 选项依次浮现：像一连串候选被摆到桌面上 */
+.dive-options .dive-option {
+  animation: dive-rise 0.4s var(--ease-smooth) both;
+}
+.dive-options .dive-option:nth-child(1) { animation-delay: 0.02s; }
+.dive-options .dive-option:nth-child(2) { animation-delay: 0.09s; }
+.dive-options .dive-option:nth-child(3) { animation-delay: 0.16s; }
+.dive-options .dive-option:nth-child(4) { animation-delay: 0.23s; }
+.dive-option.is-pop {
+  animation: dive-pop 0.52s var(--ease-spring);
+}
+
+/* 洞察：选完之后那句「啊，原来如此」 */
+.dive-insight {
+  position: relative;
+  margin-top: 15px;
+  padding: 13px 14px 13px 16px;
+  border-radius: 13px;
+  background: rgba(var(--dive-warm-rgb), 0.07);
+  border: 1px solid rgba(var(--dive-warm-rgb), 0.16);
+}
+.dive-insight::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 11px;
+  bottom: 11px;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(var(--dive-warm-rgb), 1), rgba(var(--dive-warm-rgb), 0.18));
+}
+.dive-insight__label {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.26em;
+  color: var(--dive-warm-soft);
+  margin-bottom: 7px;
+}
+.dive-insight p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--dive-ink);
+}
+.dive-insight.is-in {
+  animation: dive-insight-in 0.55s var(--ease-smooth) both;
+}
+
+.dive-review-note {
+  margin: 14px 0 0;
+  font-size: 11px;
+  color: var(--dive-ink-dim);
+}
+
+/* ------------------------------------------------------------
+   收束：整条路径
+   ------------------------------------------------------------ */
+.dive-finish__kicker {
+  font-size: 9.5px;
+  letter-spacing: 0.24em;
+  color: var(--dive-warm-soft);
+}
+.dive-finish__title {
+  margin: 9px 0 8px;
+  font-size: 19px;
+  line-height: 1.5;
+  font-weight: 650;
+  color: var(--dive-ink);
+}
+.dive-finish__closing {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--dive-ink-soft);
+}
+.dive-path {
+  list-style: none;
+  /* 五行路径要在一屏里读完，纵向节奏比留白更紧要 */
+  margin: 14px 0 0;
+  padding: 0;
+  position: relative;
+}
+.dive-path::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 14px;
+  bottom: 14px;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    rgba(var(--dive-warm-rgb), 0.4),
+    rgba(var(--dive-warm-rgb), 0.05)
+  );
+}
+.dive-path__item {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 10px;
+  padding: 5px 0;
+  position: relative;
+}
+.dive-path__no {
+  position: relative;
+  z-index: 1;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--dive-warm);
+  background: transparent;
+}
+.dive-path__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.dive-path__layer {
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: var(--dive-ink-dim);
+}
+.dive-path__text b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dive-ink);
+}
+.dive-path__text em {
+  font-style: normal;
+  font-size: 11.5px;
+  line-height: 1.58;
+  color: var(--dive-ink-soft);
+}
+
+/* ------------------------------------------------------------
+   底部操作
+   ------------------------------------------------------------ */
+.dive-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 13px;
+  margin-top: 6px;
+  border-top: 1px solid var(--dive-line);
+}
+.dive-foot:empty {
+  display: none;
+}
+.dive-kbd {
+  margin-left: auto;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--dive-ink-dim);
+}
+.dive-kbd b {
+  font-weight: 600;
+  color: var(--dive-ink-soft);
+}
+.dive-btn {
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 12.5px;
+  padding: 9px 15px;
+  border-radius: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s, transform 0.3s var(--ease-spring), box-shadow 0.25s;
+}
+.dive-btn:active {
+  transform: scale(0.97);
+}
+.dive-btn--ghost {
+  background: var(--dive-card);
+  border-color: var(--dive-line);
+  color: var(--dive-ink-soft);
+}
+.dive-btn--ghost:hover:not(:disabled) {
+  background: var(--dive-card-strong);
+  color: var(--dive-ink);
+}
+.dive-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.dive-btn--primary {
+  margin-left: auto;
+  background: linear-gradient(
+    140deg,
+    rgba(var(--dive-warm-rgb), 0.96),
+    rgba(var(--dive-warm-rgb), 0.76)
+  );
+  color: #17140e;
+  font-weight: 600;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.26);
+}
+.dive-btn--primary:hover {
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+  filter: brightness(1.04);
+}
+.dive-btn--primary i {
+  font-style: normal;
+  margin-left: 2px;
+}
+.dive-btn.is-done {
+  filter: brightness(1.1);
+}
+
+/* ------------------------------------------------------------
+   地图侧：推演节点 / 压暗 / 推导轨迹 / 联想线 / 候选落点
+   ------------------------------------------------------------ */
+.node.is-dive .node__surface {
+  border-color: rgba(248, 236, 212, 0.5);
+  box-shadow:
+    0 10px 26px rgba(19, 37, 41, 0.3),
+    inset 0 0 0 1px rgba(248, 236, 212, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+.node.is-dive .node__surface::before {
+  background: linear-gradient(180deg, #f8ecd2, rgba(248, 236, 212, 0.25));
+  opacity: 0.9;
+}
+.node.is-dive .node__meta {
+  color: rgba(252, 242, 220, 0.98);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7), 0 0 10px rgba(0, 0, 0, 0.45);
+  letter-spacing: 0.05em;
+  font-size: 11px;
+  opacity: 1;
+}
+body.on-light-bg .node.is-dive .node__meta {
+  color: rgba(96, 70, 24, 0.95);
+  text-shadow: 0 1px 6px rgba(255, 255, 255, 0.7);
+}
+body.is-diving .node.is-dive-dim .node__body {
+  opacity: 0.26;
+  filter: saturate(0.45);
+  transition: opacity 0.55s ease, filter 0.55s ease;
+  pointer-events: none;
+}
+/* 被保留下来的原有叶子退到六成：是参考资料，不是结论 */
+body.is-diving .node.is-dive-ref .node__body {
+  opacity: 0.62;
+  transition: opacity 0.55s ease;
+}
+body.is-diving .node.is-dive-dim .node__blob,
+body.is-diving .node.is-dive-dim .node__halo {
+  opacity: 0 !important;
+}
+body.is-diving .node.is-dive-focus .node__surface {
+  border-color: rgba(248, 236, 212, 0.72);
+}
+body.is-diving .link.is-dive-dim,
+body.is-diving .assoc.is-dive-dim {
+  opacity: 0.14;
+  transition: opacity 0.5s ease;
+}
+
+/* 推导轨迹：一串流动的圆点，按作答顺序穿过你长出来的节点 */
+.dive-trail {
+  fill: none;
+  stroke: rgba(250, 240, 218, 0.9);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-dasharray: 1 9;
+  animation: dive-trail-flow 1.9s linear infinite;
+  filter: drop-shadow(0 0 5px rgba(250, 240, 218, 0.7));
+  pointer-events: none;
+}
+body.is-diving .dive-trail {
+  stroke: rgba(255, 246, 226, 1);
+  stroke-width: 2;
+}
+
+/* 联想线：跨分支的虚线弧 */
+.assoc__path {
+  fill: none;
+  stroke: rgba(255, 242, 214, 0.82);
+  stroke-width: 1.7;
+  stroke-dasharray: 4 8;
+  filter: drop-shadow(0 0 5px rgba(255, 238, 200, 0.6));
+  animation: dive-trail-flow 3.6s linear infinite reverse;
+}
+.assoc__dot {
+  fill: rgba(250, 240, 218, 0.92);
+  filter: drop-shadow(0 0 6px rgba(250, 240, 218, 0.85));
+}
+.assoc__label {
+  fill: rgba(250, 242, 226, 0.8);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(8, 12, 18, 0.5);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+/* 候选落点预演：一个虚线空圈，暗示「这里会多一块砖」 */
+.candidate-ghost {
+  position: absolute;
+  width: 112px;
+  height: 52px;
+  margin: -26px 0 0 -56px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed rgba(250, 240, 218, 0.78);
+  border-radius: 22px;
+  background: rgba(250, 240, 218, 0.06);
+  box-shadow: inset 0 0 22px rgba(var(--fx-rgb), 0.18), 0 0 18px rgba(250, 240, 218, 0.1);
+  color: rgba(255, 252, 244, 0.85);
+  font-size: 13px;
+  font-weight: 500;
+  animation: ghost-in 0.28s var(--ease-smooth) both, ghost-breathe 2.4s ease-in-out 0.28s infinite;
+}
+.candidate-ghost.is-leaving {
+  animation: ghost-out 0.22s ease both;
+}
+
+/* 深潜时把外围界面让位，只留地图和推演板 */
+body.is-diving .topbar {
+  opacity: 0.55;
+  transition: opacity 0.45s ease;
+}
+body.is-diving .topbar:hover {
+  opacity: 1;
+}
+body.is-diving .toolbar {
+  opacity: 0.4;
+  transition: opacity 0.45s ease;
+}
+body.is-diving .toolbar:hover {
+  opacity: 1;
+}
+body.is-diving .hints {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+/* 工具栏退后了，但「深潜」这个开关必须还能认出来 */
+body.is-diving .tool-btn--dive.is-active,
+body.is-diving.on-light-bg .tool-btn--dive.is-active {
+  background: rgba(26, 24, 20, 0.52);
+  color: rgba(252, 242, 220, 0.96);
+  box-shadow: inset 0 0 0 1px rgba(252, 242, 220, 0.32);
+}
+
+/* 工具栏上的入口按钮 */
+.tool-btn--dive {
+  color: rgba(248, 236, 212, 0.9);
+  background: rgba(248, 236, 212, 0.07);
+}
+.tool-btn--dive:hover {
+  background: rgba(248, 236, 212, 0.14);
+  color: #fff8ea;
+}
+.tool-btn--dive.is-active {
+  background: rgba(248, 236, 212, 0.2);
+  color: #fffaf0;
+  box-shadow: inset 0 0 0 1px rgba(248, 236, 212, 0.42);
+}
+body.on-light-bg .tool-btn--dive {
+  color: rgba(96, 70, 24, 0.95);
+  background: rgba(255, 255, 255, 0.5);
+}
+body.on-light-bg .tool-btn--dive.is-active {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+/* ------------------------------------------------------------
+   动画
+   ------------------------------------------------------------ */
+@keyframes dive-signal {
+  0% {
+    box-shadow: 0 0 0 0 rgba(var(--dive-warm-rgb), 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(var(--dive-warm-rgb), 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(var(--dive-warm-rgb), 0);
+  }
+}
+@keyframes dive-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dive-insight-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dive-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.985);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes dive-trail-flow {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+@keyframes ghost-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes ghost-out {
+  to {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes ghost-breathe {
+  0%,
+  100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
+
+/* ------------------------------------------------------------
+   窄屏：面板改成底部抽屉，地图在上方取景
+   ------------------------------------------------------------ */
+@media (max-width: 1000px) {
+  .dive-panel {
+    top: auto;
+    left: 14px;
+    right: 14px;
+    bottom: 100px;
+    width: auto;
+    max-height: 46vh;
+    border-radius: 22px;
+    transform: translate3d(0, 16px, 0) scale(0.99);
+  }
+  .dive-panel.is-open {
+    transform: none;
+  }
+  .dive-prompt {
+    font-size: 17px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dive-body > *,
+  .dive-insight.is-in,
+  .dive-option.is-pop,
+  .node.is-dive .node__body,
+  .candidate-ghost {
+    animation: none !important;
+  }
+  .dive-trail,
+  .assoc__path {
+    animation: none !important;
+  }
+}
