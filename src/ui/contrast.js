@@ -240,12 +240,14 @@ function pickTextColor(backdropRgb, hue, preferDark, accentHue) {
   const [r, g, b] = best.rgb;
   const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
   const shadowColor = preferDark ? '255,255,255' : '0,0,0';
+  // 节点常态近乎全透明，文字直接落在照片上：
+  // 一层贴身描边固定笔画边缘，一层柔光负责把文字从背景纹理里"抬"起来
   return {
     hex,
     rgb: best.rgb,
     ratio: best.ratio,
     strategy: best.strategy,
-    shadow: `0 1px 8px rgba(${shadowColor},${preferDark ? 0.45 : 0.6})`,
+    shadow: `0 1px 2px rgba(${shadowColor},${preferDark ? 0.55 : 0.5}), 0 1px 10px rgba(${shadowColor},${preferDark ? 0.45 : 0.55})`,
   };
 }
 

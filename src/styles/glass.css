@@ -26,6 +26,15 @@
   left: 0;
   pointer-events: none;
   will-change: transform;
+  /* 折射层雾感强度：0 = 完全通透（等同长按/拖动时），1 = 全量玻璃雾。
+     常态取低值，让背景完整透出；只保留边缘折射与细高光来交代玻璃材质。 */
+  --node-veil: 0.12;
+}
+/* 悬停 / 选中 / 聚焦时玻璃感略微回涨，作为交互反馈，但不回到原先的乳白遮盖 */
+.node:hover,
+.node.is-selected,
+.node.is-focused {
+  --node-veil: 0.28;
 }
 /* 拖拽手柄时即时跟手，避免 transform 过渡造成拖拽滞后 */
 .node.is-resizing .node__body {
@@ -231,8 +240,9 @@ body.is-interacting .node__refraction {
   backdrop-filter: url(#liquid-refract) blur(2px);
   filter: url(#liquid-refract);
   transform: scale(calc(1 + var(--node-refraction, 0.6) * 0.03));
-  /* refraction 参数直接控制折射层强度 */
-  opacity: calc(var(--node-refraction, 0.6) * 0.9);
+  /* refraction 参数控制折射层强度；--node-veil 把它压到「长按时的通透度」，
+     雾感几乎为零，只留位移折射与边缘折光 */
+  opacity: calc(var(--node-refraction, 0.6) * 0.9 * var(--node-veil, 0.12));
   /* 裁掉 SVG 滤镜区域的矩形边界，只保留圆角内的折射 */
   clip-path: inset(0 round var(--node-radius, var(--radius-cards)));
   /* spread 参数控制边缘带宽度：中心始终平坦 */
@@ -253,7 +263,7 @@ body.is-interacting .node__refraction {
 .node:hover .node__refraction,
 .node.is-selected .node__refraction,
 .node.is-focused .node__refraction {
-  opacity: calc(var(--node-refraction, 0.6) * 0.9 + 0.1);
+  opacity: calc((var(--node-refraction, 0.6) * 0.9 + 0.1) * var(--node-veil, 0.28));
   transform: scale(calc(1 + var(--node-refraction, 0.6) * 0.03 + 0.012));
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
