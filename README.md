@@ -89,3 +89,12 @@ git add .
 git commit -m "feat: 添加节点呼吸光环"
 git push
 ```
+
+> **网络环境说明**：如果 `git push` 因代理拦截 `github.com` 而失败（典型报错 `CONNECT tunnel failed` / `schannel`），
+> 可使用仓库内置的 API 推送脚本（需已安装并登录 `gh` CLI）：
+>
+> ```bash
+> npm run push -- "feat: 添加节点呼吸光环"
+> ```
+>
+> 它通过 GitHub REST API 上传文件、创建提交并更新 `main`，效果等同于 `git push`。
