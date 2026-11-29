@@ -24,7 +24,7 @@ export const DEFAULT_NODE_STYLE = {
   refraction: 60,
   depth: 50,
   dispersion: 8,
-  frost: 2,
+  frost: 0,           // 默认不模糊，节点内背景保持原始清晰度
   spread: 45,
   tintStrength: 1,   // 着色浓度倍率（算法结果的缩放）
   textMode: 'auto',  // auto / light / dark / accent
@@ -34,7 +34,7 @@ export const DEFAULT_NODE_STYLE = {
 export const STYLE_PRESETS = {
   clear: {
     label: '清透玻璃',
-    style: { appearance: 'clear', radius: 24, light: 65, refraction: 62, depth: 40, dispersion: 0, frost: 2, spread: 52, tintStrength: 0.7, textMode: 'auto' },
+    style: { appearance: 'clear', radius: 24, light: 65, refraction: 62, depth: 40, dispersion: 0, frost: 0, spread: 52, tintStrength: 0.7, textMode: 'auto' },
   },
   frost: {
     label: '柔雾玻璃',
@@ -42,7 +42,7 @@ export const STYLE_PRESETS = {
   },
   dispersion: {
     label: '色散边缘',
-    style: { appearance: 'clear', radius: 28, light: 72, refraction: 62, depth: 55, dispersion: 45, frost: 2, spread: 48, tintStrength: 0.7, textMode: 'auto' },
+    style: { appearance: 'clear', radius: 28, light: 72, refraction: 62, depth: 55, dispersion: 45, frost: 0, spread: 48, tintStrength: 0.7, textMode: 'auto' },
   },
   capsule: {
     label: '柔性胶囊',

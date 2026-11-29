@@ -26,15 +26,10 @@
   left: 0;
   pointer-events: none;
   will-change: transform;
-  /* 折射层雾感强度：0 = 完全通透（等同长按/拖动时），1 = 全量玻璃雾。
-     常态取低值，让背景完整透出；只保留边缘折射与细高光来交代玻璃材质。 */
+  /* 折射层雾感强度：0 = 完全通透，1 = 全量玻璃雾。
+     常态即取低值，且悬停 / 选中 / 聚焦都不再回升——
+     保证背景在节点内外始终一样清晰，交互反馈只交给高光与描边。 */
   --node-veil: 0.12;
-}
-/* 悬停 / 选中 / 聚焦时玻璃感略微回涨，作为交互反馈，但不回到原先的乳白遮盖 */
-.node:hover,
-.node.is-selected,
-.node.is-focused {
-  --node-veil: 0.28;
 }
 /* 拖拽手柄时即时跟手，避免 transform 过渡造成拖拽滞后 */
 .node.is-resizing .node__body {
@@ -95,13 +90,14 @@ body.is-interacting .node__refraction {
 /* ------------------------------------------------------------
    有机液态底层：变形的模糊色块
    ------------------------------------------------------------ */
-/* 中性柔和投影：静止时不形变、不发光（遵循规范：无彩虹边 / 无彩色辉光） */
+/* 中性柔和投影：只落在节点轮廓之外，绝不压暗框内背景
+   （旧版是框内一块模糊暗色，节点透明后会透过表面变成一团灰雾） */
 .node__blob {
   position: absolute;
-  inset: -6px;
+  inset: 0;
   border-radius: var(--radius-cards);
-  background: rgba(19, 37, 41, 0.2);
-  filter: blur(18px);
+  background: transparent;
+  box-shadow: 0 16px 36px rgba(19, 37, 41, 0.34);
   opacity: 0;
   transform: scale(0.96);
   transition: opacity 0.42s var(--ease-spring), transform 0.42s var(--ease-spring);
@@ -159,9 +155,10 @@ body.is-interacting .node__refraction {
       rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1))),
       rgba(var(--node-tint-rgb, 255, 255, 255), calc(var(--node-tint-alpha, 0.02) * var(--node-tint-strength, 1) * 0.45))
     );
-  /* 清透/色散：完全透明可见背景；柔雾：由节点 frost 参数决定轻模糊 */
-  backdrop-filter: blur(var(--node-frost, 0px)) saturate(120%);
-  -webkit-backdrop-filter: blur(var(--node-frost, 0px)) saturate(120%);
+  /* 背景优先：默认不做任何模糊与调色，框内即原始像素；
+     只有玩家把 frost 调高时才启用柔雾（柔雾预设） */
+  backdrop-filter: blur(var(--node-frost, 0px));
+  -webkit-backdrop-filter: blur(var(--node-frost, 0px));
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow:
     0 8px 24px rgba(19, 37, 41, 0.26),
@@ -236,8 +233,9 @@ body.is-interacting .node__refraction {
       rgba(255, 255, 255, 0.04) 52%,
       rgba(37, 65, 74, 0.22)
     );
-  -webkit-backdrop-filter: url(#liquid-refract) blur(2px);
-  backdrop-filter: url(#liquid-refract) blur(2px);
+  /* 折射只扭曲自身高光，不再模糊背后的照片 */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   filter: url(#liquid-refract);
   transform: scale(calc(1 + var(--node-refraction, 0.6) * 0.03));
   /* refraction 参数控制折射层强度；--node-veil 把它压到「长按时的通透度」，
@@ -263,7 +261,7 @@ body.is-interacting .node__refraction {
 .node:hover .node__refraction,
 .node.is-selected .node__refraction,
 .node.is-focused .node__refraction {
-  opacity: calc((var(--node-refraction, 0.6) * 0.9 + 0.1) * var(--node-veil, 0.28));
+  opacity: calc((var(--node-refraction, 0.6) * 0.9 + 0.1) * var(--node-veil, 0.12));
   transform: scale(calc(1 + var(--node-refraction, 0.6) * 0.03 + 0.012));
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -367,12 +365,12 @@ body.is-interacting .node__refraction {
     transparent 68%
   );
   mix-blend-mode: soft-light;
-  opacity: 0.4;
+  opacity: 0.22; /* 静止时只留极淡的一层光泽，不改变框内背景 */
   pointer-events: none;
   transition: opacity 0.3s ease;
 }
 .node:hover .node__specular {
-  opacity: 1;
+  opacity: 0.6; /* 高光只提亮一丝，不把框内背景洗白 */
 }
 
 /* 顶部细高光线 */
